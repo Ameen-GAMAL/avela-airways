@@ -1,0 +1,160 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import { AlertTriangle, Luggage, Ticket, Trash2, XCircle } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { ToastAction } from "@/components/ui/toast";
+import { useToast } from "@/hooks/use-toast";
+import { usePageMeta } from "@/lib/meta";
+import { useBookings, type Booking } from "@/lib/storage";
+import { CABINS, airportBy, fmtDate, fmtMoney, img, todayYmd } from "@/lib/data";
+
+export function useCancelFlow() {
+  const { setStatus, remove, restore } = useBookings();
+  const { toast } = useToast();
+  const [target, setTarget] = useState<{ b: Booking; mode: "cancel" | "delete" } | null>(null);
+
+  const run = () => {
+    if (!target) return;
+    const { b, mode } = target;
+    const res = mode === "cancel" ? setStatus(b.reference, "cancelled") : remove(b.reference);
+    setTarget(null);
+    if (!res.ok) {
+      toast({ variant: "destructive", title: "Couldn't update this trip", description: res.error });
+      return;
+    }
+    toast({
+      title: mode === "cancel" ? `Booking ${b.reference} cancelled` : `Booking ${b.reference} removed from this device`,
+      description: mode === "cancel" ? "Tickets are now marked void." : "Its details have been erased from local storage.",
+      action: (
+        <ToastAction
+          altText="Undo"
+          onClick={() => {
+            const r = mode === "cancel" ? setStatus(b.reference, b.status) : restore(b);
+            toast({ title: r.ok ? "Restored. Nothing changed." : "Undo failed", description: r.ok ? undefined : r.error, variant: r.ok ? "default" : "destructive" });
+          }}
+          data-testid="button-undo"
+        >
+          Undo
+        </ToastAction>
+      ),
+    });
+  };
+
+  const dialog = (
+    <AlertDialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
+      <AlertDialogContent className="rounded-[1.5rem] bg-card">
+        <AlertDialogHeader>
+          <AlertDialogTitle className="font-display text-2xl">{target?.mode === "cancel" ? `Cancel booking ${target.b.reference}?` : `Remove ${target?.b.reference} from this device?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {target?.mode === "cancel"
+              ? "All boarding passes for every traveller will be marked void. You'll have a few seconds to undo, and since this is a demo, no refund is involved."
+              : "This permanently erases the booking and its sample passenger details from this browser."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="rounded-full" data-testid="button-keep">Keep booking</AlertDialogCancel>
+          <AlertDialogAction onClick={run} className="rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid="button-confirm-cancel">
+            {target?.mode === "cancel" ? "Yes, cancel" : "Yes, remove"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+  return { ask: (b: Booking, mode: "cancel" | "delete") => setTarget({ b, mode }), dialog };
+}
+
+const destImg: Record<string, string> = { LIS: "lisbon.jpg", KIX: "kyoto.jpg", KEF: "reykjavik.jpg", RAK: "marrakech.jpg", CPT: "capetown.jpg" };
+
+export default function Trips() {
+  usePageMeta("My trips", "View, print and cancel your demo Avela Airways bookings, saved privately in this browser.");
+  const { bookings, loadError } = useBookings();
+  const { ask, dialog } = useCancelFlow();
+  const [tab, setTab] = useState<"upcoming" | "past" | "cancelled">("upcoming");
+  const today = todayYmd();
+  const lastDate = (b: Booking) => b.segments[b.segments.length - 1].flight.date;
+  const groups = {
+    upcoming: bookings.filter((b) => b.status === "confirmed" && lastDate(b) >= today),
+    past: bookings.filter((b) => b.status === "confirmed" && lastDate(b) < today),
+    cancelled: bookings.filter((b) => b.status === "cancelled"),
+  };
+  const list = groups[tab];
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-12">
+      {dialog}
+      <p className="text-xs uppercase tracking-[0.3em] text-apricot">My trips</p>
+      <h1 className="font-display text-5xl md:text-6xl mt-2">Everything you've booked</h1>
+      <p className="text-muted-foreground mt-3 max-w-2xl">Saved in this browser only. Clearing site data or switching device will remove them, so print any ticket you'd like to keep.</p>
+
+      {loadError && (
+        <div role="alert" className="mt-6 rounded-2xl border border-destructive bg-destructive/5 p-4 flex gap-3 text-sm">
+          <AlertTriangle className="h-5 w-5 text-destructive shrink-0" /> {loadError}
+        </div>
+      )}
+
+      <div role="tablist" aria-label="Trip filter" className="mt-8 inline-flex rounded-full bg-secondary p-1">
+        {(["upcoming", "past", "cancelled"] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-full text-sm capitalize transition ${tab === t ? "bg-card shadow-sm font-medium" : "text-muted-foreground hover:text-foreground"}`} data-testid={`tab-${t}`}>
+            {t} <span className="text-xs opacity-70">{groups[t].length}</span>
+          </button>
+        ))}
+      </div>
+
+      {list.length === 0 ? (
+        <div className="mt-8 rounded-[2rem] border border-dashed border-input p-10 md:p-14 grid md:grid-cols-[1fr_16rem] gap-8 items-center bg-card/50">
+          <div>
+            <Luggage className="h-10 w-10 text-apricot" aria-hidden="true" />
+            <h2 className="font-display text-3xl mt-4">{tab === "upcoming" ? "Your suitcase is waiting" : tab === "past" ? "No past journeys yet" : "Nothing cancelled"}</h2>
+            <p className="text-muted-foreground mt-2 max-w-md">{tab === "upcoming" ? "Once you confirm a demo booking, its tickets will appear here, even after you reload." : tab === "past" ? "Trips move here once their last flight has departed." : "Good news. Every plan you've made is still on."}</p>
+            {tab === "upcoming" && <Link href="/flights" className="inline-block mt-6 rounded-full bg-teal-deep text-cream px-6 py-3" data-testid="link-empty-search">Find a flight</Link>}
+          </div>
+          {tab === "upcoming" && <img src={img("reykjavik.jpg")} alt="" className="hidden md:block rounded-2xl aspect-[3/4] object-cover rotate-2" />}
+        </div>
+      ) : (
+        <ul className="mt-8 space-y-5">
+          {list.map((b) => {
+            const first = b.segments[0].flight;
+            const dest = first.to;
+            const pic = destImg[dest];
+            return (
+              <li key={b.reference} className={`rounded-[1.75rem] border border-border bg-card overflow-hidden grid md:grid-cols-[14rem_1fr] rise ${b.status === "cancelled" ? "opacity-75" : ""}`} data-testid={`card-trip-${b.reference}`}>
+                <div className="relative min-h-[140px] bg-teal-deep">
+                  {pic ? <img src={img(pic)} alt="" className={`absolute inset-0 h-full w-full object-cover ${b.status === "cancelled" ? "grayscale" : ""}`} /> : <div className="absolute inset-0 grid place-items-center font-display text-6xl text-cream/90">{dest}</div>}
+                </div>
+                <div className="p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="font-mono text-sm text-muted-foreground">Ref {b.reference}</div>
+                      <h2 className="font-display text-3xl mt-1">{airportBy(first.from)?.city} to {airportBy(dest)?.city}</h2>
+                      <p className="text-muted-foreground text-sm mt-1">
+                        {fmtDate(first.date)}{b.segments[1] && ` to ${fmtDate(b.segments[1].flight.date)}`} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {CABINS[b.cabin].label}
+                      </p>
+                    </div>
+                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${b.status === "cancelled" ? "bg-destructive/10 text-destructive" : "bg-teal-deep/10 text-teal-deep"}`} data-testid={`status-${b.reference}`}>
+                      {b.status === "cancelled" ? "Cancelled" : "Confirmed (demo)"}
+                    </span>
+                  </div>
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <Link href={`/ticket/${b.reference}`} className="rounded-full bg-teal-deep text-cream px-5 py-2.5 text-sm font-medium flex items-center gap-2 hover:brightness-110" data-testid={`link-ticket-${b.reference}`}>
+                      <Ticket className="h-4 w-4" /> {b.status === "cancelled" ? "View void tickets" : "View tickets"}
+                    </Link>
+                    {b.status === "confirmed" ? (
+                      <button onClick={() => ask(b, "cancel")} className="rounded-full border border-input px-5 py-2.5 text-sm flex items-center gap-2 hover:border-destructive hover:text-destructive" data-testid={`button-cancel-${b.reference}`}>
+                        <XCircle className="h-4 w-4" /> Cancel booking
+                      </button>
+                    ) : (
+                      <button onClick={() => ask(b, "delete")} className="rounded-full border border-input px-5 py-2.5 text-sm flex items-center gap-2 hover:border-destructive hover:text-destructive" data-testid={`button-delete-${b.reference}`}>
+                        <Trash2 className="h-4 w-4" /> Remove from device
+                      </button>
+                    )}
+                    <span className="ml-auto font-display text-2xl">{fmtMoney(b.total)}</span>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Avela Airways"
+description = "A fictional welcoming airline website with flight search, transparent demo bookings, passenger details, saved trips and printable digital tickets. No real payments or reservations."
+version = "1.0.0"
+id = "artifacts/avela-airways"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18380
+
+[services.development]
+run = "pnpm --filter @workspace/avela-airways run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/avela-airways", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/avela-airways/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18380"
+BASE_PATH = "/"

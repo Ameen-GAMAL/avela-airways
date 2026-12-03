@@ -1,0 +1,1 @@
+- [Airline identity](airline-identity.md) — User chose Avela Airways, with flight booking and digital tickets.
