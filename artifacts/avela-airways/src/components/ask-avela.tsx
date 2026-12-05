@@ -24,6 +24,22 @@ function likelyPassengerData(text: string) {
   );
 }
 
+function hasSpecificFareClaim(text: string) {
+  return (
+    /[€$£]\s*\d[\d,.]*/i.test(text) ||
+    /\b\d[\d,.]*\s*(?:EUR|USD|GBP|euros?|dollars?|pounds?)\b/i.test(text) ||
+    /\b(?:fares?|prices?|costs?)\s+(?:start|from|are|at|around|about)\s+\d[\d,.]*/i.test(text)
+  );
+}
+
+function hasSpecificWeatherClaim(text: string) {
+  return (
+    /\b\d{1,2}\s?°\s?(?:C|F)?\b/i.test(text) ||
+    /\b\d{1,2}\s?(?:degrees|%|mm|km\/h)\b/i.test(text) ||
+    /\b(?:high|low|humidity|wind speed|precipitation)\s+(?:of\s+)?\d/i.test(text)
+  );
+}
+
 function SourceChips({ sources }: { sources: AssistantSource[] }) {
   if (!sources.length) return null;
   return (
@@ -98,20 +114,18 @@ export function AskAvela() {
     try {
       const result = await mutation.mutateAsync({ data: { messages: apiMessages } });
       if (version !== conversationVersion.current) return;
-      const mentionsFares = /\b(fare|fares|price|prices|cost|ticket price|flight deals?)\b/i.test(result.reply);
-      const mentionsWeather = /\b(weather|forecast|temperature|rainfall|wind speed)\b/i.test(result.reply);
+      const asksForFareData = /\b(?:fares?|flight prices?|ticket prices?|flight costs?|find (?:me )?(?:a )?flight|search flights?|compare flights?)\b/i.test(userLine.content);
+      const asksForWeatherData = /\b(?:weather|forecast|temperature|rainfall|wind speed)\b/i.test(userLine.content);
       const hasFlightSource = result.sources.some((source) => source.kind === "flights");
       const hasWeatherSource = result.sources.some((source) => source.kind === "weather");
       const unavailableTopics = [
-        mentionsFares && !hasFlightSource ? "current fares" : "",
-        mentionsWeather && !hasWeatherSource ? "current weather" : "",
+        asksForFareData && !hasFlightSource && hasSpecificFareClaim(result.reply) ? "current fare" : "",
+        asksForWeatherData && !hasWeatherSource && hasSpecificWeatherClaim(result.reply) ? "current weather" : "",
       ].filter(Boolean);
       setMessages((existing) => [...existing, {
         id: ++nextId.current,
         role: "assistant",
-        content: unavailableTopics.length
-          ? "I can help with destination ideas and general trip planning."
-          : result.reply,
+        content: unavailableTopics.length ? `No ${unavailableTopics.join(" or ")} details found.` : result.reply,
         sources: unavailableTopics.length ? [] : result.sources,
       }]);
     } catch {
