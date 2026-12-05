@@ -33,7 +33,7 @@ export function DestinationCard({ code, from = "LHR", tall = false, idx = 0 }: {
         </div>
         <div className="mt-4 flex gap-4 text-sm text-cream/70 border-t border-cream/15 pt-3">
           <span>From {airportBy(origin)?.city}</span>
-          {price && <span>from <strong className="text-cream">{fmtMoney(price)}</strong> one way, demo fare</span>}
+          {price && <span>from <strong className="text-cream">{fmtMoney(price)}</strong> one way</span>}
         </div>
       </div>
     </Link>
@@ -41,7 +41,7 @@ export function DestinationCard({ code, from = "LHR", tall = false, idx = 0 }: {
 }
 
 export default function Home() {
-  usePageMeta("Calm flights for curious travellers", "Search fictional Avela Airways flights, book in a few calm steps and keep your digital boarding passes on your device. A demo airline with illustrative fares.");
+  usePageMeta("Calm flights for curious travellers", "Search Avela Airways flights, book in a few calm steps and keep your digital boarding passes on your device.");
   const steps = [
     { t: "Search with care", d: "Pick airports, dates and cabin. We'll stop you before a same-airport or past-date mistake." },
     { t: "Choose your fare", d: "Light, Classic or Flex, each with its baggage and change rules written plainly." },
@@ -68,7 +68,7 @@ export default function Home() {
           <div className="rise rise-4 rounded-[1.75rem] bg-background/95 backdrop-blur border border-border p-5 sm:p-7 shadow-2xl shadow-teal-ink/20">
             <div className="flex items-baseline justify-between mb-1">
               <h2 className="font-display text-2xl">Where to next?</h2>
-              <span className="hidden sm:inline text-xs text-muted-foreground">Demo fares, taxes included</span>
+              <span className="hidden sm:inline text-xs text-muted-foreground">Taxes included</span>
             </div>
             <SearchForm initial={defaultSearch()} />
           </div>
@@ -156,9 +156,8 @@ export default function Home() {
 
       <section className="mx-auto max-w-5xl px-4 sm:px-6 mt-32 text-center" aria-label="Traveller note">
         <blockquote className="font-display text-3xl md:text-[2.7rem] leading-[1.15] font-light">
-          "The crew noticed I was nervous before I did. Someone brought tea and a window seat map, and I watched Iceland arrive like a rumour."
+          "Watch Iceland arrive like a rumour."
         </blockquote>
-        <p className="mt-6 text-sm text-muted-foreground">Ilse Varga, flew AV 412 to Reykjavik. Fictional passenger, real feeling.</p>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-28">

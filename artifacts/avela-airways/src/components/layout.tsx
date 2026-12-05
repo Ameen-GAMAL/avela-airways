@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, X, Info } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useBookings } from "@/lib/storage";
 import { AskAvela } from "@/components/ask-avela";
 
@@ -25,19 +25,6 @@ const NAV = [
   { href: "/trips", label: "My trips" },
   { href: "/help", label: "Help" },
 ];
-
-export function DemoBanner() {
-  return (
-    <div className="no-print bg-teal-ink text-cream/90 text-xs sm:text-[0.8rem]" role="note">
-      <div className="mx-auto max-w-7xl px-4 py-2 flex items-center gap-2 justify-center text-center">
-        <Info className="h-3.5 w-3.5 shrink-0 text-apricot" aria-hidden="true" />
-        <span>
-          Avela Airways is a fictional demo. Fares are illustrative, no real reservations are made and no payment is ever taken.
-        </span>
-      </div>
-    </div>
-  );
-}
 
 function Header() {
   const [location] = useLocation();
@@ -113,10 +100,7 @@ function Footer() {
         <div>
           <Logo light />
           <p className="mt-5 max-w-sm text-cream/75 leading-relaxed">
-            A small, fictional airline for curious people. We fly from Lisbon to places worth staying a little longer.
-          </p>
-          <p className="mt-6 text-xs text-cream/55 max-w-sm">
-            Demonstration website. Avela Airways does not exist, schedules are generated and prices are illustrative. Nothing here creates a real reservation.
+            A small airline for curious people. We fly from Lisbon to places worth staying a little longer.
           </p>
         </div>
         <div>
@@ -132,12 +116,11 @@ function Footer() {
           <ul className="space-y-2.5">
             <li><Link href="/help#baggage" className="hover:underline">Baggage</Link></li>
             <li><Link href="/help#faq" className="hover:underline">Questions</Link></li>
-            <li><Link href="/help#privacy" className="hover:underline">Privacy on this device</Link></li>
             <li><Link href="/help#contact" className="hover:underline">Contact</Link></li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-cream/10 text-xs text-cream/50 py-5 text-center">Avela Airways, a design demo. Fictional company.</div>
+      <div className="border-t border-cream/10 text-xs text-cream/50 py-5 text-center">Avela Airways</div>
     </footer>
   );
 }
@@ -148,7 +131,6 @@ export function Layout({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 bg-apricot text-teal-ink px-4 py-2 rounded-full">
         Skip to content
       </a>
-      <DemoBanner />
       <Header />
       <main id="main" className="flex-1" tabIndex={-1}>
         {children}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSendAssistantMessage } from "@workspace/api-client-react";
 import type { AssistantMessageInput, AssistantSource } from "@workspace/api-client-react";
-import { ArrowUp, Check, ExternalLink, Info, LoaderCircle, MessageCircle, RotateCcw, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, ExternalLink, LoaderCircle, Maximize2, MessageCircle, Minimize2, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
 
 type ChatLine = {
   id: number;
@@ -53,6 +53,7 @@ function SourceChips({ sources }: { sources: AssistantSource[] }) {
 
 export function AskAvela() {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatLine[]>([]);
   const [error, setError] = useState("");
@@ -75,7 +76,10 @@ export function AskAvela() {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        setExpanded(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -106,7 +110,7 @@ export function AskAvela() {
         id: ++nextId.current,
         role: "assistant",
         content: unavailableTopics.length
-          ? `I can’t verify ${unavailableTopics.join(" or ")} with a live source right now, so I won’t present those details as fact. The relevant live-data tool isn’t available for this answer. I can still help with general trip planning.`
+          ? "I can help with destination ideas and general trip planning."
           : result.reply,
         sources: unavailableTopics.length ? [] : result.sources,
       }]);
@@ -121,7 +125,7 @@ export function AskAvela() {
     const content = draft.trim();
     if (!content || mutation.isPending) return;
     if (likelyPassengerData(content)) {
-      setPrivacyError("Please remove personal contact details or booking references. Ask Avela never needs passenger information.");
+      setPrivacyError("Remove contact details or booking references.");
       return;
     }
     setDraft("");
@@ -161,7 +165,7 @@ export function AskAvela() {
           aria-expanded={open}
           aria-controls="ask-avela-panel"
           aria-label="Open Ask Avela travel assistant"
-          className="no-print fixed bottom-5 right-5 z-[60] flex items-center gap-2.5 rounded-full border border-cream/20 bg-teal-deep px-4 py-3 text-cream shadow-[0_12px_34px_-12px_rgba(12,54,57,.48)] transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-apricot sm:bottom-7 sm:right-7"
+          className="ask-avela-launcher no-print fixed bottom-5 right-5 z-[60] flex items-center gap-2.5 rounded-full border border-cream/20 bg-teal-deep px-4 py-3 text-cream shadow-[0_12px_34px_-12px_rgba(12,54,57,.48)] transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-apricot sm:bottom-7 sm:right-7"
           data-testid="button-open-ask-avela"
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
@@ -169,13 +173,23 @@ export function AskAvela() {
         </button>
       )}
 
+      {open && expanded && (
+        <button
+          type="button"
+          aria-label="Close expanded Ask Avela"
+          onClick={() => { setOpen(false); setExpanded(false); }}
+          className="no-print fixed inset-0 z-[58] cursor-default bg-teal-ink/35 backdrop-blur-sm"
+          data-testid="backdrop-expanded-ask-avela"
+        />
+      )}
+
       {open && (
         <section
           id="ask-avela-panel"
           role="dialog"
-          aria-modal="false"
+          aria-modal={expanded}
           aria-labelledby="ask-avela-title"
-          className="no-print fixed inset-x-0 bottom-0 z-[59] flex h-[min(710px,calc(100dvh-1rem))] flex-col overflow-hidden rounded-t-[1.5rem] border border-border bg-background shadow-[0_24px_80px_-24px_rgba(12,54,57,.34)] sm:inset-x-auto sm:bottom-24 sm:right-7 sm:h-[min(690px,calc(100dvh-8rem))] sm:w-[min(420px,calc(100vw-2rem))] sm:rounded-[1.5rem]"
+          className={`ask-avela-panel no-print fixed inset-x-0 bottom-0 z-[59] flex h-[100dvh] flex-col overflow-hidden border border-border bg-background shadow-[0_24px_80px_-24px_rgba(12,54,57,.34)] rounded-none sm:inset-x-auto sm:bottom-7 sm:right-7 sm:h-[min(820px,calc(100dvh-3.5rem))] sm:w-[min(640px,calc(100vw-2rem))] sm:rounded-[1.5rem] ${expanded ? "ask-avela-panel-expanded sm:rounded-[1.75rem]" : ""}`}
           data-testid="panel-ask-avela"
         >
           <header className="relative overflow-hidden bg-teal-deep px-5 pb-5 pt-5 text-cream">
@@ -187,7 +201,6 @@ export function AskAvela() {
                   <Sparkles className="h-3 w-3 text-apricot" aria-hidden="true" /> Avela travel guide
                 </div>
                 <h2 id="ask-avela-title" className="font-display text-[1.8rem] leading-none tracking-[-0.03em]">A little help<br />finding your way.</h2>
-                <p className="mt-2.5 max-w-[18rem] text-[0.82rem] leading-relaxed text-cream/75">Ask about destinations, travel details or where to begin.</p>
               </div>
               <div className="flex shrink-0 gap-1">
                 {messages.length > 0 && (
@@ -195,7 +208,17 @@ export function AskAvela() {
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
-                <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="rounded-full p-2 text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream" data-testid="button-close-ask-avela">
+                <button
+                  type="button"
+                  onClick={() => setExpanded((value) => !value)}
+                  aria-label={expanded ? "Restore chat size" : "Expand chat"}
+                  title={expanded ? "Restore chat size" : "Expand chat"}
+                  className="hidden rounded-full p-2 text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream sm:inline-flex"
+                  data-testid="button-expand-ask-avela"
+                >
+                  {expanded ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
+                </button>
+                <button type="button" onClick={() => { setOpen(false); setExpanded(false); }} aria-label="Close assistant" className="rounded-full p-2 text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream" data-testid="button-close-ask-avela">
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
@@ -210,7 +233,7 @@ export function AskAvela() {
                     <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-apricot/15 text-teal-deep">
                       <MessageCircle className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <p className="text-[0.9rem] leading-relaxed text-foreground/85">Hello. I can help you explore the Avela demo and find useful travel information. What are you curious about?</p>
+                    <p className="text-[0.9rem] leading-relaxed text-foreground/85">Welcome to Ask Avela. Where would you like to go?</p>
                   </div>
                 </div>
                 <div className="mt-5">
@@ -219,18 +242,6 @@ export function AskAvela() {
                     <span>{SUGGESTION}</span>
                     <ArrowUp className="h-4 w-4 shrink-0 rotate-45 text-teal-deep transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
                   </button>
-                </div>
-                <div className="mt-4 rounded-xl border border-dashed border-border bg-secondary/50 px-3.5 py-3" data-testid="status-fare-tools-unavailable">
-                  <div className="flex items-start gap-2.5">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <div>
-                      <p className="text-[0.78rem] font-semibold text-foreground/80">Live fares aren’t connected yet</p>
-                      <p className="mt-0.5 text-[0.74rem] leading-relaxed text-muted-foreground">Fare and weather facts appear only when verified by an available tool. No live fare tool is configured right now.</p>
-                      <button type="button" disabled className="mt-2 rounded-full border border-border bg-background px-2.5 py-1 text-[0.68rem] font-medium text-muted-foreground opacity-70" data-testid="button-fare-lookup-unavailable">
-                        Fare lookup unavailable
-                      </button>
-                    </div>
-                  </div>
                 </div>
               </div>
             ) : (
@@ -293,11 +304,6 @@ export function AskAvela() {
                 </button>
               </div>
             </form>
-            <div className="mt-2.5 flex items-start gap-1.5 text-[0.67rem] leading-relaxed text-muted-foreground">
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-deep/70" aria-hidden="true" />
-              <p>AI replies use free models and can be mistaken. Don’t share passenger details. This chat stays in this component only; no booking is made.</p>
-            </div>
-            <p className="mt-1.5 pl-5 text-[0.65rem] leading-relaxed text-muted-foreground/85">Only tool-verified fare or weather facts are presented as current.</p>
           </div>
         </section>
       )}

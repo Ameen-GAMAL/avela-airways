@@ -43,7 +43,7 @@ export default function Flights() {
 
   usePageMeta(
     `Flights ${airportBy(p.from)?.city ?? ""} to ${airportBy(p.to)?.city ?? ""}`,
-    "Compare demo Avela Airways flights by time, duration and fare. Fictional schedules, illustrative prices.",
+    "Compare Avela Airways flights by time, duration and fare.",
   );
 
   // reset selections when the search itself changes route/pax/cabin
@@ -209,7 +209,7 @@ export default function Flights() {
                 {leg === "out" ? "Choose your outbound flight" : "Now, the way home"}
               </h1>
               <p className="text-muted-foreground mt-1">
-                {airportBy(legFrom)?.city} to {airportBy(legTo)?.city}. Prices are per adult, taxes included, demo fares only.
+                {airportBy(legFrom)?.city} to {airportBy(legTo)?.city}. Prices are per adult, taxes included.
               </p>
 
               <div className="mt-5 -mx-4 px-4 overflow-x-auto">
@@ -292,10 +292,10 @@ export default function Flights() {
       )}
 
       {out && valid && (
-        <div className="no-print fixed bottom-0 inset-x-0 z-30 bg-background/95 backdrop-blur border-t border-border">
+        <div className="no-print fixed bottom-0 inset-x-0 z-30 bg-background/95 backdrop-blur border-t border-border" data-ask-avela-obstacle="booking-summary">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-xs text-muted-foreground">{leg === "done" ? "Total for" : "So far, for"} {pax} traveller{pax > 1 ? "s" : ""}, demo fare</div>
+              <div className="text-xs text-muted-foreground">{leg === "done" ? "Total for" : "So far, for"} {pax} traveller{pax > 1 ? "s" : ""}</div>
               <div className="font-display text-2xl sm:text-3xl" data-testid="text-running-total">{fmtMoney(grand)}</div>
             </div>
             <button

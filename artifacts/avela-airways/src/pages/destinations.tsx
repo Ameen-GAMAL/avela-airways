@@ -5,7 +5,7 @@ import { usePageMeta } from "@/lib/meta";
 import { DestinationCard } from "./home";
 
 export default function Destinations() {
-  usePageMeta("Destinations", "Explore the fictional Avela Airways network: Lisbon, Kyoto, Reykjavik, Marrakech, Cape Town and more, with demo fares.");
+  usePageMeta("Destinations", "Explore Avela Airways destinations including Lisbon, Kyoto, Reykjavik, Marrakech and Cape Town.");
   const [from, setFrom] = useState("LHR");
   const others = AIRPORTS.filter((a) => !DESTINATIONS.some((d) => d.code === a.code));
   const depart = addDays(todayYmd(), 21);

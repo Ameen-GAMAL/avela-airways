@@ -47,7 +47,7 @@ export function useCancelFlow() {
           <AlertDialogTitle className="font-display text-2xl">{target?.mode === "cancel" ? `Cancel booking ${target.b.reference}?` : `Remove ${target?.b.reference} from this device?`}</AlertDialogTitle>
           <AlertDialogDescription>
             {target?.mode === "cancel"
-              ? "All boarding passes for every traveller will be marked void. You'll have a few seconds to undo, and since this is a demo, no refund is involved."
+              ? "All boarding passes for every traveller will be marked void. You'll have a few seconds to undo."
               : "This permanently erases the booking and its sample passenger details from this browser."}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -66,7 +66,7 @@ export function useCancelFlow() {
 const destImg: Record<string, string> = { LIS: "lisbon.jpg", KIX: "kyoto.jpg", KEF: "reykjavik.jpg", RAK: "marrakech.jpg", CPT: "capetown.jpg" };
 
 export default function Trips() {
-  usePageMeta("My trips", "View, print and cancel your demo Avela Airways bookings, saved privately in this browser.");
+  usePageMeta("My trips", "View, print and cancel your Avela Airways bookings.");
   const { bookings, loadError } = useBookings();
   const { ask, dialog } = useCancelFlow();
   const [tab, setTab] = useState<"upcoming" | "past" | "cancelled">("upcoming");
@@ -105,7 +105,7 @@ export default function Trips() {
           <div>
             <Luggage className="h-10 w-10 text-apricot" aria-hidden="true" />
             <h2 className="font-display text-3xl mt-4">{tab === "upcoming" ? "Your suitcase is waiting" : tab === "past" ? "No past journeys yet" : "Nothing cancelled"}</h2>
-            <p className="text-muted-foreground mt-2 max-w-md">{tab === "upcoming" ? "Once you confirm a demo booking, its tickets will appear here, even after you reload." : tab === "past" ? "Trips move here once their last flight has departed." : "Good news. Every plan you've made is still on."}</p>
+            <p className="text-muted-foreground mt-2 max-w-md">{tab === "upcoming" ? "Your next trip will appear here." : tab === "past" ? "Trips move here once their last flight has departed." : "Good news. Every plan you've made is still on."}</p>
             {tab === "upcoming" && <Link href="/flights" className="inline-block mt-6 rounded-full bg-teal-deep text-cream px-6 py-3" data-testid="link-empty-search">Find a flight</Link>}
           </div>
           {tab === "upcoming" && <img src={img("reykjavik.jpg")} alt="" className="hidden md:block rounded-2xl aspect-[3/4] object-cover rotate-2" />}
@@ -131,7 +131,7 @@ export default function Trips() {
                       </p>
                     </div>
                     <span className={`rounded-full px-3 py-1 text-xs font-medium ${b.status === "cancelled" ? "bg-destructive/10 text-destructive" : "bg-teal-deep/10 text-teal-deep"}`} data-testid={`status-${b.reference}`}>
-                      {b.status === "cancelled" ? "Cancelled" : "Confirmed (demo)"}
+                      {b.status === "cancelled" ? "Cancelled" : "Confirmed"}
                     </span>
                   </div>
                   <div className="mt-5 flex flex-wrap items-center gap-3">

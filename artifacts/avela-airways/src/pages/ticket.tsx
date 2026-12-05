@@ -46,7 +46,7 @@ function Pass({ b, p, pi, seg, si }: { b: Booking; p: Passenger; pi: number; seg
       <div className="p-6 sm:p-7">
         <div className="flex items-center justify-between">
           <Logo />
-          <span className="text-[0.65rem] uppercase tracking-[0.24em] text-muted-foreground">Boarding pass · demo</span>
+          <span className="text-[0.65rem] uppercase tracking-[0.24em] text-muted-foreground">Boarding pass</span>
         </div>
         <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-end gap-3">
           <div>
@@ -98,7 +98,6 @@ function Pass({ b, p, pi, seg, si }: { b: Booking; p: Passenger; pi: number; seg
           <Barcode value={code} />
           <div className="text-center font-mono text-[0.65rem] text-teal-ink mt-1 tracking-widest">{code}</div>
         </div>
-        <p className="text-[0.65rem] text-cream/55">Not valid for travel. Fictional airline demonstration.</p>
       </div>
     </article>
   );
@@ -113,7 +112,7 @@ export default function TicketPage() {
   const b = bookings.find((x) => x.reference === ref);
   const { ask, dialog } = useCancelFlow();
   const headRef = useRef<HTMLHeadingElement>(null);
-  usePageMeta(b ? `Tickets ${b.reference}` : "Ticket not found", "Your Avela Airways demo boarding passes, printable and saved on this device.");
+  usePageMeta(b ? `Tickets ${b.reference}` : "Ticket not found", "Your Avela Airways boarding passes, ready to print.");
   useEffect(() => {
     headRef.current?.focus();
   }, []);
@@ -139,7 +138,7 @@ export default function TicketPage() {
       {isNew && b.status === "confirmed" && (
         <div role="status" className="no-print mt-5 rounded-2xl bg-teal-deep/10 border border-teal-deep/30 p-4 flex gap-3 rise">
           <CheckCircle2 className="h-5 w-5 text-teal-deep shrink-0 mt-0.5" />
-          <p className="text-sm"><strong>Demo booking confirmed and saved on this device.</strong> No real reservation was made and nothing was charged. Reload anytime, your tickets will still be here.</p>
+          <p className="text-sm"><strong>Your booking is confirmed. Your tickets are ready.</strong></p>
         </div>
       )}
       <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
@@ -147,7 +146,7 @@ export default function TicketPage() {
           <p className="text-xs uppercase tracking-[0.3em] text-apricot">Booking reference</p>
           <h1 ref={headRef} tabIndex={-1} className="font-mono text-5xl md:text-6xl tracking-[0.12em] mt-1 outline-none" data-testid="text-reference">{b.reference}</h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            {b.status === "cancelled" ? <span className="text-destructive font-medium">Cancelled. These passes are void.</span> : "Confirmed (demo)"} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {b.segments.length} flight{b.segments.length > 1 ? "s" : ""} · total {fmtMoney(b.total)}
+            {b.status === "cancelled" ? <span className="text-destructive font-medium">Cancelled. These passes are void.</span> : "Confirmed"} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {b.segments.length} flight{b.segments.length > 1 ? "s" : ""} · total {fmtMoney(b.total)}
           </p>
         </div>
         <div className="no-print flex gap-3 flex-wrap">
@@ -173,7 +172,7 @@ export default function TicketPage() {
           </section>
         ))}
       </div>
-      <p className="mt-10 text-xs text-muted-foreground max-w-2xl">Times shown are local. Arrive at the airport two hours before departure, gates close 20 minutes before. This is a fictional airline: these passes cannot be used for travel.</p>
+      <p className="mt-10 text-xs text-muted-foreground max-w-2xl">Times shown are local. Arrive at the airport two hours before departure, gates close 20 minutes before.</p>
     </div>
   );
 }

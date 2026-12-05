@@ -5,16 +5,13 @@ import { usePageMeta } from "@/lib/meta";
 import { FARES, type FareFamily } from "@/lib/data";
 
 const FAQ = [
-  ["Is Avela Airways real?", "No. Avela is a fictional airline built as a design demonstration. Schedules are generated, fares are illustrative and no seat is ever reserved."],
-  ["Will I be charged?", "Never. There is no payment step and no card field anywhere. The total you see is shown for realism only."],
-  ["Where are my bookings stored?", "In your browser's local storage on this device. Nothing is sent to a server. Clearing site data removes them."],
   ["Can I cancel?", "Yes. Open My trips, choose Cancel booking and confirm. You get a few seconds to undo. Cancelled trips can then be removed from your device."],
   ["Can I book for children?", "Children aged 2 to 11 can travel with at least one adult. Up to 9 travellers per booking."],
   ["How do I keep a ticket?", "Open the ticket and choose Print or save PDF. Your browser's print dialog lets you save to a file."],
 ];
 
 export default function Help() {
-  usePageMeta("Help, baggage and contact", "Baggage allowances, frequent questions and privacy notes for the fictional Avela Airways demo.");
+  usePageMeta("Help, baggage and contact", "Baggage allowances and frequent questions for Avela Airways.");
   useEffect(() => {
     if (window.location.hash) document.querySelector(window.location.hash)?.scrollIntoView();
   }, []);
@@ -55,20 +52,10 @@ export default function Help() {
         </Accordion>
       </section>
 
-      <section id="privacy" className="mt-16 scroll-mt-24 rounded-[1.75rem] bg-teal-deep text-cream p-8" aria-labelledby="priv-h">
-        <h2 id="priv-h" className="font-display text-3xl">Privacy on this device</h2>
-        <p className="mt-3 text-cream/80 max-w-2xl">Please use sample names and details. Bookings are saved with your browser's local storage under the key avela.bookings.v1 and never leave your device. Remove any trip from My trips, or clear this site's data to erase everything.</p>
-        <Link href="/trips" className="inline-block mt-5 rounded-full bg-apricot text-teal-ink px-5 py-2.5 font-medium" data-testid="link-manage-trips">Manage saved trips</Link>
-      </section>
-
       <section id="contact" className="mt-16 scroll-mt-24" aria-labelledby="contact-h">
         <h2 id="contact-h" className="font-display text-3xl">Contact</h2>
-        <p className="text-muted-foreground mt-2 max-w-2xl">Avela is fictional, so there is no phone line or inbox to reach. If this were real, here's how it would look:</p>
-        <dl className="mt-5 grid sm:grid-cols-3 gap-6">
-          <div className="rounded-2xl border border-border bg-card p-5"><dt className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Care team</dt><dd className="font-display text-xl mt-1">Daily, 07:00 to 23:00 Lisbon time</dd></div>
-          <div className="rounded-2xl border border-border bg-card p-5"><dt className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Home port</dt><dd className="font-display text-xl mt-1">Lisbon, Terminal 1</dd></div>
-          <div className="rounded-2xl border border-border bg-card p-5"><dt className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Reply time</dt><dd className="font-display text-xl mt-1">Under 4 hours, usually</dd></div>
-        </dl>
+        <p className="text-muted-foreground mt-2 max-w-2xl">For help with a saved trip, open My trips.</p>
+        <Link href="/trips" className="inline-block mt-5 rounded-full bg-teal-deep text-cream px-5 py-2.5 font-medium" data-testid="link-contact-trips">Open My trips</Link>
       </section>
     </div>
   );

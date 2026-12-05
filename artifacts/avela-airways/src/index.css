@@ -461,3 +461,29 @@ body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index
   .print-break { break-inside: avoid; page-break-inside: avoid; }
   @page { margin: 12mm; }
 }
+
+body:has([data-ask-avela-obstacle="booking-summary"]) .ask-avela-launcher {
+  bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body:has([data-ask-avela-obstacle="booking-summary"]) .ask-avela-panel:not(.ask-avela-panel-expanded) {
+  bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  height: min(820px, calc(100dvh - 8rem));
+}
+
+.ask-avela-panel-expanded {
+  inset: 0;
+}
+
+@media (min-width: 640px) {
+  .ask-avela-panel-expanded {
+    inset: 1.25rem;
+  }
+}
+
+@media (max-width: 639px) {
+  body:has([data-ask-avela-obstacle="booking-summary"]) .ask-avela-panel:not(.ask-avela-panel-expanded) {
+    bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+    height: min(820px, calc(100dvh - 7.5rem));
+  }
+}

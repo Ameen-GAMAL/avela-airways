@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { AlertCircle, ArrowLeft, Lock, PlaneTakeoff, Sparkles, UserRound } from "lucide-react";
+import { AlertCircle, ArrowLeft, PlaneTakeoff, Sparkles, UserRound } from "lucide-react";
 import { FlightLine } from "@/components/flight-line";
 import { usePageMeta } from "@/lib/meta";
 import { clearDraft, loadDraft, newReference, useBookings, type Passenger } from "@/lib/storage";
@@ -25,15 +25,13 @@ function ageOn(dob: string, on: string) {
 const inputCls = "mt-1 w-full rounded-xl border bg-card px-3.5 py-2.5 outline-none focus:border-teal-deep focus:ring-2 focus:ring-apricot/50 transition";
 
 export default function Booking() {
-  usePageMeta("Travellers and review", "Add traveller details and review your demo Avela Airways booking before confirming. No payment is taken.");
+  usePageMeta("Travellers and review", "Add traveller details and review your Avela Airways booking before confirming.");
   const draft = useMemo(loadDraft, []);
   const [, setLocation] = useLocation();
   const { add } = useBookings();
   const [step, setStep] = useState<"pax" | "review">("pax");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [ack, setAck] = useState(false);
-  const [ackErr, setAckErr] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const s = draft?.search;
@@ -47,7 +45,7 @@ export default function Booking() {
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <div className="mx-auto h-20 w-20 rounded-full bg-sand grid place-items-center"><PlaneTakeoff className="h-9 w-9 text-teal-deep" /></div>
         <h1 className="font-display text-4xl mt-6">No flights chosen yet</h1>
-        <p className="text-muted-foreground mt-3">Your selection lives only for this browser tab. Pick a flight and we'll bring you right back here.</p>
+        <p className="text-muted-foreground mt-3">Choose flights to begin your booking.</p>
         <Link href="/flights" className="inline-block mt-7 rounded-full bg-teal-deep text-cream px-6 py-3" data-testid="link-start-search">Search flights</Link>
       </div>
     );
@@ -118,11 +116,6 @@ export default function Booking() {
   };
 
   const confirm = () => {
-    if (!ack) {
-      setAckErr(true);
-      document.getElementById("ack")?.focus();
-      return;
-    }
     setBusy(true);
     setSaveError(null);
     const reference = newReference();
@@ -164,10 +157,9 @@ export default function Booking() {
         ))}
       </div>
       <div className="mt-4 flex items-baseline justify-between">
-        <span className="text-cream/70 text-sm">Total, demo</span>
+        <span className="text-cream/70 text-sm">Total</span>
         <span className="font-display text-3xl">{fmtMoney(grand)}</span>
       </div>
-      <p className="mt-4 text-xs text-cream/60 flex gap-2"><Lock className="h-3.5 w-3.5 shrink-0 mt-0.5" />No payment is requested or taken. This is a demonstration.</p>
     </aside>
   );
 
@@ -190,10 +182,6 @@ export default function Booking() {
               <button type="button" onClick={fillSample} className="rounded-full border border-teal-deep px-4 py-2 text-sm flex items-center gap-2 hover:bg-teal-deep hover:text-cream transition-colors" data-testid="button-fill-sample">
                 <Sparkles className="h-4 w-4" /> Fill sample details
               </button>
-            </div>
-            <div className="mt-4 rounded-2xl bg-apricot/15 border border-apricot/40 p-4 text-sm flex gap-3" role="note">
-              <Lock className="h-4 w-4 text-teal-deep mt-0.5 shrink-0" />
-              <p><strong>Privacy:</strong> please use sample details, not your real identity. Whatever you type is saved only in this browser's local storage, never sent to a server, and you can delete it from My trips.</p>
             </div>
             <div className="sr-only" aria-live="assertive">{Object.keys(errors).length ? `${Object.keys(errors).length} fields need attention.` : ""}</div>
             {pax.map((p, i) => (
@@ -242,7 +230,6 @@ export default function Booking() {
                   {err("c-phone")}
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground mt-3">We won't contact anyone. Avela is fictional and has no mailbox.</p>
             </fieldset>
             <button type="submit" className="mt-8 w-full sm:w-auto rounded-full bg-apricot text-teal-ink font-semibold px-8 py-3.5 hover:brightness-105 active:scale-[0.98] transition" data-testid="button-to-review">Review booking</button>
           </form>
@@ -288,16 +275,9 @@ export default function Booking() {
                       <tr key={`${i}d`}><td className="py-1 text-muted-foreground">Taxes and charges, {s.adults + s.children} x {fmtMoney(TAX_PER_PAX_SEGMENT)}</td><td className="text-right">{fmtMoney(t.taxes)}</td></tr>,
                     ];
                   })}
-                  <tr className="border-t-2 border-teal-deep"><th scope="row" className="text-left py-3 font-display text-xl">Total (demo, not charged)</th><td className="text-right font-display text-2xl" data-testid="text-total">{fmtMoney(grand)}</td></tr>
+                  <tr className="border-t-2 border-teal-deep"><th scope="row" className="text-left py-3 font-display text-xl">Total</th><td className="text-right font-display text-2xl" data-testid="text-total">{fmtMoney(grand)}</td></tr>
                 </tbody>
               </table>
-            </div>
-            <div className="mt-6">
-              <label className={`flex gap-3 items-start rounded-2xl border p-4 cursor-pointer ${ackErr && !ack ? "border-destructive" : "border-border"} bg-card`}>
-                <input id="ack" type="checkbox" checked={ack} onChange={(e) => { setAck(e.target.checked); setAckErr(false); }} className="mt-1 h-4 w-4 accent-[hsl(186_64%_21%)]" aria-describedby={ackErr && !ack ? "ack-err" : undefined} data-testid="checkbox-ack" />
-                <span className="text-sm">I understand Avela Airways is fictional: this creates a demo booking saved in my browser only. No seat is reserved and no money changes hands.</span>
-              </label>
-              {ackErr && !ack && <p id="ack-err" className="mt-1.5 text-sm text-destructive">Please tick to confirm you understand this is a demo.</p>}
             </div>
             {saveError && (
               <div role="alert" className="mt-5 rounded-2xl border border-destructive bg-destructive/5 p-4 text-sm flex gap-3">
@@ -309,7 +289,7 @@ export default function Booking() {
               </div>
             )}
             <button onClick={confirm} disabled={busy} className="mt-6 w-full rounded-full bg-teal-deep text-cream font-semibold px-8 py-4 text-lg hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60" data-testid="button-confirm">
-              Confirm demo booking · {fmtMoney(grand)}
+              Confirm booking · {fmtMoney(grand)}
             </button>
           </section>
         )}

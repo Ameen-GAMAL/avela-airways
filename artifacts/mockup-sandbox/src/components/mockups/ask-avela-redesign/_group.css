@@ -1,0 +1,63 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=Outfit:wght@300..700&display=swap");
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-card: hsl(var(--card));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-apricot: hsl(18 86% 60%);
+  --color-teal-deep: hsl(186 64% 21%);
+  --color-teal-ink: hsl(190 60% 11%);
+  --color-cream: hsl(40 45% 95%);
+  --font-sans: var(--app-font-sans);
+  --font-display: var(--app-font-display);
+}
+
+:root {
+  --background: 40 45% 95%;
+  --foreground: 192 45% 12%;
+  --border: 38 22% 84%;
+  --input: 38 18% 72%;
+  --card: 42 55% 98%;
+  --primary: 186 64% 21%;
+  --primary-foreground: 40 50% 96%;
+  --secondary: 40 35% 89%;
+  --muted: 40 30% 90%;
+  --muted-foreground: 192 14% 38%;
+  --destructive: 4 68% 46%;
+  --app-font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --app-font-display: "Fraunces", Georgia, serif;
+  --radius: 0.85rem;
+}
+
+body {
+  margin: 0;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--app-font-sans);
+}
+
+.font-display { font-family: var(--app-font-display); }
+.bg-teal-deep { background-color: hsl(186 64% 21%); }
+.text-teal-deep { color: hsl(186 64% 21%); }
+.border-teal-deep\/10 { border-color: hsl(186 64% 21% / 0.1); }
+.border-teal-deep\/15 { border-color: hsl(186 64% 21% / 0.15); }
+.bg-teal-deep\/\[0\.055\] { background-color: hsl(186 64% 21% / 0.055); }
+.bg-teal-deep\/10 { background-color: hsl(186 64% 21% / 0.1); }
+.bg-cream { background-color: hsl(40 45% 95%); }
+.text-cream { color: hsl(40 45% 95%); }
+.border-cream\/20 { border-color: hsl(40 45% 95% / 0.2); }
+.bg-cream\/10 { background-color: hsl(40 45% 95% / 0.1); }
+.text-cream\/80 { color: hsl(40 45% 95% / 0.8); }
+.text-cream\/75 { color: hsl(40 45% 95% / 0.75); }
+.bg-apricot { background-color: hsl(18 86% 60%); }
+.text-apricot { color: hsl(18 86% 60%); }
+.bg-apricot\/15 { background-color: hsl(18 86% 60% / 0.15); }
+.text-teal-ink { color: hsl(190 60% 11%); }
