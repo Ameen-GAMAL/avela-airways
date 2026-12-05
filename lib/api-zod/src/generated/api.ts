@@ -8,6 +8,73 @@
 import * as zod from 'zod';
 
 
+export const getDestinationWeatherQueryAirportRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const GetDestinationWeatherQueryParams = zod.object({
+  "airport": zod.coerce.string().regex(getDestinationWeatherQueryAirportRegExp),
+  "units": zod.enum(['celsius', 'fahrenheit'])
+})
+
+export const GetDestinationWeatherResponse = zod.object({
+  "airport": zod.string(),
+  "timezone": zod.string(),
+  "retrievedAt": zod.string(),
+  "currentTime": zod.string(),
+  "temperature": zod.number().nullable(),
+  "weatherCode": zod.int().nullable(),
+  "temperatureUnit": zod.string(),
+  "days": zod.array(zod.object({
+  "date": zod.string(),
+  "high": zod.number().nullable(),
+  "low": zod.number().nullable(),
+  "rainProbability": zod.number().nullable(),
+  "weatherCode": zod.int().nullable()
+}))
+})
+
+
+export const getRealFaresQueryFromRegExp = new RegExp('^[A-Z]{3}$');
+export const getRealFaresQueryToRegExp = new RegExp('^[A-Z]{3}$');
+export const getRealFaresQueryDepartRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getRealFaresQueryRetRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getRealFaresQueryAdultsMax = 9;
+
+export const getRealFaresQueryChildrenMin = 0;
+export const getRealFaresQueryChildrenMax = 8;
+
+
+
+export const GetRealFaresQueryParams = zod.object({
+  "from": zod.coerce.string().regex(getRealFaresQueryFromRegExp),
+  "to": zod.coerce.string().regex(getRealFaresQueryToRegExp),
+  "depart": zod.coerce.string().regex(getRealFaresQueryDepartRegExp),
+  "ret": zod.coerce.string().regex(getRealFaresQueryRetRegExp).optional(),
+  "adults": zod.coerce.number().int().min(1).max(getRealFaresQueryAdultsMax),
+  "children": zod.coerce.number().int().min(getRealFaresQueryChildrenMin).max(getRealFaresQueryChildrenMax),
+  "cabin": zod.enum(['economy', 'premium', 'business'])
+})
+
+export const GetRealFaresResponse = zod.object({
+  "source": zod.string(),
+  "retrievedAt": zod.string(),
+  "notice": zod.string(),
+  "offers": zod.array(zod.object({
+  "airlineName": zod.string(),
+  "airlineCode": zod.string(),
+  "flightNumber": zod.string(),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "departureAt": zod.string(),
+  "returnAt": zod.string().nullable(),
+  "price": zod.number(),
+  "currency": zod.string(),
+  "transfers": zod.int(),
+  "url": zod.string()
+}))
+})
+
+
 /**
  * Returns server health status
  * @summary Health check

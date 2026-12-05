@@ -13,6 +13,7 @@ import {
   type SearchErrors,
   type SearchParams,
 } from "@/lib/data";
+import { withMode, type Mode } from "@/lib/travel";
 
 const fieldCls =
   "w-full bg-transparent text-[1.05rem] font-medium text-foreground outline-none appearance-none cursor-pointer";
@@ -58,7 +59,7 @@ function Stepper({ label, value, min, max, onChange, hint }: { label: string; va
   );
 }
 
-export function SearchForm({ initial, compact = false, onSubmitted }: { initial: SearchParams; compact?: boolean; onSubmitted?: () => void }) {
+export function SearchForm({ initial, compact = false, onSubmitted, mode = "real" }: { initial: SearchParams; compact?: boolean; onSubmitted?: () => void; mode?: Mode }) {
   const [p, setP] = useState<SearchParams>(initial);
   const [errors, setErrors] = useState<SearchErrors>({});
   const [showPax, setShowPax] = useState(false);
@@ -86,7 +87,7 @@ export function SearchForm({ initial, compact = false, onSubmitted }: { initial:
       formRef.current?.querySelector<HTMLElement>(`#${CSS.escape(`${uid}-${first}`)}`)?.focus();
       return;
     }
-    setLocation(`/flights?${serializeSearch(p)}`);
+    setLocation(`/flights?${withMode(serializeSearch(p), mode)}`);
     onSubmitted?.();
   };
 

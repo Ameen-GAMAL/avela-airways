@@ -3,6 +3,9 @@ import { useLocation, useSearch } from "wouter";
 import { Check, ChevronDown, Luggage, Pencil, PlaneTakeoff, PlaneLanding, AlertTriangle, CalendarX } from "lucide-react";
 import { SearchForm } from "@/components/search-form";
 import { FlightLine } from "@/components/flight-line";
+import { RealFares } from "@/components/real-fares";
+import { DestinationWeather } from "@/components/destination-weather";
+import { modeFrom, withMode } from "@/lib/travel";
 import { usePageMeta } from "@/lib/meta";
 import { saveDraft } from "@/lib/storage";
 import {
@@ -31,6 +34,7 @@ export default function Flights() {
   const qs = useSearch();
   const [, setLocation] = useLocation();
   const p = useMemo(() => parseSearch(qs), [qs]);
+  const mode = modeFrom(qs);
   const errors = validateSearch(p);
   const valid = Object.keys(errors).length === 0;
   const [editing, setEditing] = useState(false);
@@ -43,7 +47,7 @@ export default function Flights() {
 
   usePageMeta(
     `Flights ${airportBy(p.from)?.city ?? ""} to ${airportBy(p.to)?.city ?? ""}`,
-    "Compare Avela Airways flights by time, duration and fare.",
+    "Compare real cached fares from an external provider, or try the fictional Avela Airways booking demo.",
   );
 
   // reset selections when the search itself changes route/pax/cabin
@@ -97,7 +101,7 @@ export default function Flights() {
       if (next.trip === "return" && next.ret < d) next.ret = addDays(d, 7);
       setRet(null);
     }
-    setLocation(`/flights?${serializeSearch(next)}`, { replace: true });
+    setLocation(`/flights?${withMode(serializeSearch(next), mode)}`, { replace: true });
   };
 
   const totals = [out, ret].filter(Boolean).map((s) => selectionTotal(s!, p.cabin, p.adults, p.children));
@@ -138,9 +142,20 @@ export default function Flights() {
         </div>
         {(editing || !valid) && (
           <div className="mt-5 rounded-2xl bg-background text-foreground p-4 sm:p-5">
-            <SearchForm key={qs} initial={p} compact onSubmitted={() => setEditing(false)} />
+            <SearchForm key={qs} initial={p} compact mode={mode} onSubmitted={() => setEditing(false)} />
           </div>
         )}
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div role="tablist" aria-label="Results mode" className="inline-flex rounded-full border border-input bg-card p-1 text-sm">
+          {(["real", "demo"] as const).map((m) => (
+            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setLocation(`/flights?${withMode(serializeSearch(p), m)}`)} className={`px-4 py-2 rounded-full transition-colors ${mode === m ? "bg-teal-deep text-cream" : "hover:bg-secondary"}`} data-testid={`tab-mode-${m}`}>
+              {m === "real" ? "Real fares" : "Avela demo"}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-muted-foreground">{mode === "real" ? "Indicative prices from real airlines. Nothing is booked here." : "Fictional flights and prices. Creates a pretend ticket only."}</p>
       </div>
 
       {!valid ? (
@@ -151,8 +166,14 @@ export default function Flights() {
             <ul className="mt-2 text-sm list-disc pl-5 space-y-1">{Object.values(errors).map((e) => <li key={e}>{e}</li>)}</ul>
           </div>
         </div>
+      ) : mode === "real" ? (
+        <>
+          <RealFares p={p} />
+          <div className="mt-10"><DestinationWeather airport={p.to} travelDates={[{ label: "Departure", date: p.depart }, ...(p.trip === "return" ? [{ label: "Return", date: p.ret }] : [])]} /></div>
+        </>
       ) : (
         <>
+          <div className="mt-6 rounded-2xl bg-apricot/15 border border-apricot/50 px-4 py-3 text-sm" role="note" data-testid="text-demo-label"><strong>Demo mode.</strong> Avela Airways is fictional. These schedules and prices are generated, and booking creates a pretend ticket with no payment.</div>
           {/* progress */}
           <ol className="mt-8 flex flex-wrap gap-2 text-sm" aria-label="Booking progress">
             {[
@@ -209,7 +230,7 @@ export default function Flights() {
                 {leg === "out" ? "Choose your outbound flight" : "Now, the way home"}
               </h1>
               <p className="text-muted-foreground mt-1">
-                {airportBy(legFrom)?.city} to {airportBy(legTo)?.city}. Prices are per adult, taxes included.
+                {airportBy(legFrom)?.city} to {airportBy(legTo)?.city}. Prices are per adult, taxes included, demo fares only.
               </p>
 
               <div className="mt-5 -mx-4 px-4 overflow-x-auto">
@@ -288,14 +309,15 @@ export default function Flights() {
               <p className="text-muted-foreground mt-2">Next, tell us who is travelling. You can still change any flight above.</p>
             </div>
           )}
+          <div className="mt-12"><DestinationWeather airport={p.to} travelDates={[{ label: "Departure", date: p.depart }, ...(p.trip === "return" ? [{ label: "Return", date: p.ret }] : [])]} /></div>
         </>
       )}
 
-      {out && valid && (
+      {out && valid && mode === "demo" && (
         <div className="no-print fixed bottom-0 inset-x-0 z-30 bg-background/95 backdrop-blur border-t border-border" data-ask-avela-obstacle="booking-summary">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-xs text-muted-foreground">{leg === "done" ? "Total for" : "So far, for"} {pax} traveller{pax > 1 ? "s" : ""}</div>
+              <div className="text-xs text-muted-foreground">{leg === "done" ? "Total for" : "So far, for"} {pax} traveller{pax > 1 ? "s" : ""}, demo fare</div>
               <div className="font-display text-2xl sm:text-3xl" data-testid="text-running-total">{fmtMoney(grand)}</div>
             </div>
             <button

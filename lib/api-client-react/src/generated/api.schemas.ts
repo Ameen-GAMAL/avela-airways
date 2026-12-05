@@ -5,6 +5,70 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type TravelProblemCode = typeof TravelProblemCode[keyof typeof TravelProblemCode];
+
+
+export const TravelProblemCode = {
+  invalid_input: 'invalid_input',
+  unsupported_query: 'unsupported_query',
+  missing_credentials: 'missing_credentials',
+  rate_limit: 'rate_limit',
+  provider_error: 'provider_error',
+} as const;
+
+export interface TravelProblem {
+  error: string;
+  code: TravelProblemCode;
+  retryAfter: number;
+}
+
+export interface WeatherDay {
+  date: string;
+  /** @nullable */
+  high: number | null;
+  /** @nullable */
+  low: number | null;
+  /** @nullable */
+  rainProbability: number | null;
+  /** @nullable */
+  weatherCode: number | null;
+}
+
+export interface DestinationWeather {
+  airport: string;
+  timezone: string;
+  retrievedAt: string;
+  currentTime: string;
+  /** @nullable */
+  temperature: number | null;
+  /** @nullable */
+  weatherCode: number | null;
+  temperatureUnit: string;
+  days: WeatherDay[];
+}
+
+export interface RealFare {
+  airlineName: string;
+  airlineCode: string;
+  flightNumber: string;
+  origin: string;
+  destination: string;
+  departureAt: string;
+  /** @nullable */
+  returnAt: string | null;
+  price: number;
+  currency: string;
+  transfers: number;
+  url: string;
+}
+
+export interface RealFares {
+  source: string;
+  retrievedAt: string;
+  notice: string;
+  offers: RealFare[];
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -59,4 +123,64 @@ export interface AssistantChatResponse {
 export interface AssistantError {
   error: string;
 }
+
+/**
+ * Unavailable or invalid request; retry after the stated delay
+ */
+export type TravelErrorResponse = TravelProblem;
+
+export type GetDestinationWeatherParams = {
+/**
+ * @pattern ^[A-Z]{3}$
+ */
+airport: string;
+units: GetDestinationWeatherUnits;
+};
+
+export type GetDestinationWeatherUnits = typeof GetDestinationWeatherUnits[keyof typeof GetDestinationWeatherUnits];
+
+
+export const GetDestinationWeatherUnits = {
+  celsius: 'celsius',
+  fahrenheit: 'fahrenheit',
+} as const;
+
+export type GetRealFaresParams = {
+/**
+ * @pattern ^[A-Z]{3}$
+ */
+from: string;
+/**
+ * @pattern ^[A-Z]{3}$
+ */
+to: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+depart: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+ret?: string;
+/**
+ * @minimum 1
+ * @maximum 9
+ */
+adults: number;
+/**
+ * @minimum 0
+ * @maximum 8
+ */
+children: number;
+cabin: GetRealFaresCabin;
+};
+
+export type GetRealFaresCabin = typeof GetRealFaresCabin[keyof typeof GetRealFaresCabin];
+
+
+export const GetRealFaresCabin = {
+  economy: 'economy',
+  premium: 'premium',
+  business: 'business',
+} as const;
 

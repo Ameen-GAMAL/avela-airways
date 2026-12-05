@@ -28,7 +28,12 @@ import type {
   AssistantChatInput,
   AssistantChatResponse,
   AssistantError,
-  HealthStatus
+  DestinationWeather,
+  GetDestinationWeatherParams,
+  GetRealFaresParams,
+  HealthStatus,
+  RealFares,
+  TravelErrorResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -57,6 +62,210 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetDestinationWeatherUrl = (params: GetDestinationWeatherParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/travel/weather?${stringifiedParams}` : `/api/travel/weather`
+}
+
+export const getDestinationWeather = async (params: GetDestinationWeatherParams, options?: Parameters<typeof customFetch>[1]): Promise<DestinationWeather> => {
+
+  return customFetch<DestinationWeather>(getGetDestinationWeatherUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDestinationWeatherQueryKey = (params?: GetDestinationWeatherParams,) => {
+    return [
+    `/api/travel/weather`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDestinationWeatherQueryOptions = <TData = Awaited<ReturnType<typeof getDestinationWeather>>, TError = ErrorType<TravelErrorResponse>>(params: GetDestinationWeatherParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDestinationWeather>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDestinationWeatherQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDestinationWeather>>> = ({ signal }) => getDestinationWeather(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDestinationWeather>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDestinationWeatherQueryResult = NonNullable<Awaited<ReturnType<typeof getDestinationWeather>>>
+export type GetDestinationWeatherQueryError = ErrorType<TravelErrorResponse>
+
+
+export function useGetDestinationWeather<TData = Awaited<ReturnType<typeof getDestinationWeather>>, TError = ErrorType<TravelErrorResponse>>(
+ params: GetDestinationWeatherParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDestinationWeather>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDestinationWeather>>,
+          TError,
+          Awaited<ReturnType<typeof getDestinationWeather>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDestinationWeather<TData = Awaited<ReturnType<typeof getDestinationWeather>>, TError = ErrorType<TravelErrorResponse>>(
+ params: GetDestinationWeatherParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDestinationWeather>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDestinationWeather>>,
+          TError,
+          Awaited<ReturnType<typeof getDestinationWeather>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDestinationWeather<TData = Awaited<ReturnType<typeof getDestinationWeather>>, TError = ErrorType<TravelErrorResponse>>(
+ params: GetDestinationWeatherParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDestinationWeather>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetDestinationWeather<TData = Awaited<ReturnType<typeof getDestinationWeather>>, TError = ErrorType<TravelErrorResponse>>(
+ params: GetDestinationWeatherParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDestinationWeather>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDestinationWeatherQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetRealFaresUrl = (params: GetRealFaresParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/travel/fares?${stringifiedParams}` : `/api/travel/fares`
+}
+
+export const getRealFares = async (params: GetRealFaresParams, options?: Parameters<typeof customFetch>[1]): Promise<RealFares> => {
+
+  return customFetch<RealFares>(getGetRealFaresUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRealFaresQueryKey = (params?: GetRealFaresParams,) => {
+    return [
+    `/api/travel/fares`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetRealFaresQueryOptions = <TData = Awaited<ReturnType<typeof getRealFares>>, TError = ErrorType<TravelErrorResponse>>(params: GetRealFaresParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealFares>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRealFaresQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRealFares>>> = ({ signal }) => getRealFares(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRealFares>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRealFaresQueryResult = NonNullable<Awaited<ReturnType<typeof getRealFares>>>
+export type GetRealFaresQueryError = ErrorType<TravelErrorResponse>
+
+
+export function useGetRealFares<TData = Awaited<ReturnType<typeof getRealFares>>, TError = ErrorType<TravelErrorResponse>>(
+ params: GetRealFaresParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealFares>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRealFares>>,
+          TError,
+          Awaited<ReturnType<typeof getRealFares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRealFares<TData = Awaited<ReturnType<typeof getRealFares>>, TError = ErrorType<TravelErrorResponse>>(
+ params: GetRealFaresParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealFares>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRealFares>>,
+          TError,
+          Awaited<ReturnType<typeof getRealFares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRealFares<TData = Awaited<ReturnType<typeof getRealFares>>, TError = ErrorType<TravelErrorResponse>>(
+ params: GetRealFaresParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealFares>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetRealFares<TData = Awaited<ReturnType<typeof getRealFares>>, TError = ErrorType<TravelErrorResponse>>(
+ params: GetRealFaresParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealFares>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRealFaresQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getHealthCheckUrl = () => {
 

@@ -3,9 +3,11 @@ import { Link } from "wouter";
 import { AIRPORTS, DESTINATIONS, addDays, defaultSearch, serializeSearch, todayYmd } from "@/lib/data";
 import { usePageMeta } from "@/lib/meta";
 import { DestinationCard } from "./home";
+import { DestinationWeather } from "@/components/destination-weather";
 
 export default function Destinations() {
-  usePageMeta("Destinations", "Explore Avela Airways destinations including Lisbon, Kyoto, Reykjavik, Marrakech and Cape Town.");
+  usePageMeta("Destinations", "Explore the fictional Avela Airways network: Lisbon, Kyoto, Reykjavik, Marrakech, Cape Town and more, with demo fares and real modelled weather.");
+  const [wx, setWx] = useState("LIS");
   const [from, setFrom] = useState("LHR");
   const others = AIRPORTS.filter((a) => !DESTINATIONS.some((d) => d.code === a.code));
   const depart = addDays(todayYmd(), 21);
@@ -21,6 +23,13 @@ export default function Destinations() {
           </select>
         </div>
       </div>
+      <section className="mt-10" aria-label="Destination weather">
+        <label htmlFor="wx-airport" className="block text-xs uppercase tracking-[0.16em] text-muted-foreground mb-1.5">Weather at</label>
+        <select id="wx-airport" value={wx} onChange={(e) => setWx(e.target.value)} className="rounded-full border border-input bg-card px-4 py-2.5 mb-4" data-testid="select-weather-airport">
+          {AIRPORTS.map((a) => <option key={a.code} value={a.code}>{a.city} ({a.code})</option>)}
+        </select>
+        <DestinationWeather airport={wx} />
+      </section>
       <div className="mt-10 grid gap-5 md:grid-cols-2">
         {DESTINATIONS.map((d, i) => (
           <DestinationCard key={d.code} code={d.code} from={from} idx={i} tall={i === 0} />
