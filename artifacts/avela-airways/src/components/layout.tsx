@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Menu, X, Info } from "lucide-react";
 import { useBookings } from "@/lib/storage";
+import { AskAvela } from "@/components/ask-avela";
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
@@ -153,6 +154,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Footer />
+      <AskAvela />
     </div>
   );
 }

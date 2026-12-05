@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: assistant
+    description: Avela travel assistant
 paths:
   /healthz:
     get:
@@ -24,6 +26,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /assistant/chat:
+    post:
+      operationId: sendAssistantMessage
+      tags: [assistant]
+      summary: Send a message to the Avela travel assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantChatInput"
+      responses:
+        "200":
+          description: Assistant reply and any factual sources consulted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantChatResponse"
+        "400":
+          description: Invalid conversation input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantError"
+        "429":
+          description: Request limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantError"
+        "503":
+          description: AI or a required data source is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +71,54 @@ components:
           type: string
       required:
         - status
+    AssistantMessageInput:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1200
+      required: [role, content]
+    AssistantChatInput:
+      type: object
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/AssistantMessageInput"
+      required: [messages]
+    AssistantSource:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [flights, weather]
+        label:
+          type: string
+        url:
+          type: ["string", "null"]
+        retrievedAt:
+          type: ["string", "null"]
+      required: [kind, label, url, retrievedAt]
+    AssistantChatResponse:
+      type: object
+      properties:
+        reply:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantSource"
+      required: [reply, sources]
+    AssistantError:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
 
