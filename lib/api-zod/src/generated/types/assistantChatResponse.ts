@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AssistantSource } from './assistantSource';
+import type { RealFare } from './realFare';
 
 export interface AssistantChatResponse {
   reply: string;
   sources: AssistantSource[];
+  fareOptions?: RealFare[];
 }

@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useSendAssistantMessage } from "@workspace/api-client-react";
+import { useSendAssistantMessage, type RealFare } from "@workspace/api-client-react";
 import type { AssistantMessageInput, AssistantSource } from "@workspace/api-client-react";
 import { ArrowUp, Check, ExternalLink, LoaderCircle, Maximize2, MessageCircle, Minimize2, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { useLocation } from "wouter";
+import { airportBy } from "@/lib/data";
+import { fmtCurrency, fmtStamp } from "@/lib/travel";
+import { saveFareDraft } from "@/lib/storage";
 
 type ChatLine = {
   id: number;
   role: "user" | "assistant";
   content: string;
   sources?: AssistantSource[];
+  fareOptions?: RealFare[];
 };
 
 const SUGGESTION = "What should I know before planning a trip to Madeira?";
@@ -86,6 +91,7 @@ function SourceChips({ sources }: { sources: AssistantSource[] }) {
 }
 
 export function AskAvela() {
+  const [, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState("");
@@ -153,6 +159,7 @@ export function AskAvela() {
         role: "assistant",
         content: unavailableTopics.length ? `No ${unavailableTopics.join(" or ")} details found.` : result.reply,
         sources: unavailableTopics.length ? [] : result.sources,
+        fareOptions: unavailableTopics.length ? undefined : result.fareOptions,
       }]);
     } catch (error) {
       if (version !== conversationVersion.current) return;
@@ -185,6 +192,18 @@ export function AskAvela() {
     const userTurn = lastUserTurn.current;
     const withoutTrailingUser = messages[messages.length - 1]?.id === userTurn.id ? messages.slice(0, -1) : messages;
     void sendTurn(userTurn, withoutTrailingUser);
+  }
+
+  function continueVirtually(offer: RealFare) {
+    if (!saveFareDraft(offer)) {
+      setError("This browser could not save the virtual reservation draft. Enable site storage and try again.");
+      return;
+    }
+    const prompt = `I selected the fare shown for ${offer.airlineName} ${offer.flightNumber}, ${offer.origin} to ${offer.destination}, departing ${offer.departureAt.slice(0, 10)}. I am starting the site's virtual reservation. Please guide me through the next steps; I will enter traveller details on the booking page, not in chat.`;
+    void sendTurn({ id: ++nextId.current, role: "user", content: prompt }, messages);
+    setOpen(false);
+    setExpanded(false);
+    setLocation("/booking");
   }
 
   function clearConversation() {
@@ -295,6 +314,32 @@ export function AskAvela() {
                       {message.role === "assistant" && <div className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.15em] text-teal-deep/65">Ask Avela</div>}
                       <p className="whitespace-pre-wrap text-[0.86rem] leading-relaxed">{message.content}</p>
                       {message.sources && <SourceChips sources={message.sources} />}
+                      {message.fareOptions && message.fareOptions.length > 0 && (
+                        <div className="mt-3 space-y-2.5" aria-label="Fare choices from the API">
+                          {message.fareOptions.map((offer, index) => (
+                            <div key={`${offer.airlineCode}-${offer.flightNumber}-${offer.departureAt}-${index}`} className="rounded-xl border border-teal-deep/15 bg-background p-3.5" data-testid={`card-assistant-fare-${index}`}>
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                  <p className="font-semibold text-sm">{offer.airlineName} <span className="font-mono text-muted-foreground">{offer.flightNumber}</span></p>
+                                  <p className="mt-1 text-sm">{airportBy(offer.origin)?.city ?? offer.origin} → {airportBy(offer.destination)?.city ?? offer.destination}</p>
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    Departs {fmtStamp(offer.departureAt)}{offer.returnAt ? ` · Returns ${fmtStamp(offer.returnAt)}` : ""} · {offer.transfers === 0 ? "Nonstop" : `${offer.transfers} stop${offer.transfers === 1 ? "" : "s"}`}
+                                  </p>
+                                </div>
+                                <p className="font-display text-2xl whitespace-nowrap">{fmtCurrency(offer.price, offer.currency)}</p>
+                              </div>
+                              <div className="mt-3 flex flex-wrap items-center gap-3">
+                                <button type="button" onClick={() => continueVirtually(offer)} className="rounded-full bg-teal-deep px-4 py-2 text-xs font-medium text-cream hover:brightness-110" data-testid={`button-assistant-continue-fare-${index}`}>
+                                  Continue virtually
+                                </button>
+                                <a href={offer.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-xs text-teal-deep underline underline-offset-4" data-testid={`link-assistant-fare-provider-${index}`}>
+                                  Check with airline provider <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                </a>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </article>
                 ))}

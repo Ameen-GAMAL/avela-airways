@@ -85,7 +85,7 @@ export interface AssistantMessageInput {
   role: AssistantMessageInputRole;
   /**
      * @minLength 1
-     * @maxLength 1200
+     * @maxLength 6000
      */
   content: string;
 }
@@ -118,6 +118,7 @@ export interface AssistantSource {
 export interface AssistantChatResponse {
   reply: string;
   sources: AssistantSource[];
+  fareOptions?: RealFare[];
 }
 
 export interface AssistantError {

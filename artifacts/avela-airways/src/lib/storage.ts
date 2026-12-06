@@ -1,19 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Cabin, SearchParams, Selection } from "./data";
+import type { RealFare } from "@workspace/api-client-react";
 
 export type Passenger = { type: "adult" | "child"; title: string; first: string; last: string; dob: string };
 export type Booking = {
   reference: string;
   createdAt: string;
   status: "confirmed" | "cancelled";
+  source?: "demo" | "real-fare";
   cabin: Cabin;
   search: SearchParams;
   segments: Selection[];
+  fareOffer?: RealFare;
+  currency?: string;
   passengers: Passenger[];
   contact: { email: string; phone: string };
   total: number;
 };
-export type Draft = { search: SearchParams; segments: Selection[] };
+export type Draft = {
+  search: SearchParams;
+  segments: Selection[];
+  source?: "demo" | "real-fare";
+  fareOffer?: RealFare;
+};
 
 const KEY = "avela.bookings.v1";
 const DRAFT = "avela.draft.v1";
@@ -69,6 +78,26 @@ export function saveDraft(d: Draft) {
   } catch {
     return false;
   }
+}
+
+export function saveFareDraft(fareOffer: RealFare) {
+  const depart = fareOffer.departureAt.slice(0, 10);
+  const ret = fareOffer.returnAt?.slice(0, 10) ?? depart;
+  return saveDraft({
+    source: "real-fare",
+    fareOffer,
+    segments: [],
+    search: {
+      trip: fareOffer.returnAt ? "return" : "oneway",
+      from: fareOffer.origin,
+      to: fareOffer.destination,
+      depart,
+      ret,
+      adults: 1,
+      children: 0,
+      cabin: "economy",
+    },
+  });
 }
 export function loadDraft(): Draft | null {
   try {

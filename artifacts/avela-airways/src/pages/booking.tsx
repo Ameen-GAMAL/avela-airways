@@ -5,6 +5,7 @@ import { FlightLine } from "@/components/flight-line";
 import { usePageMeta } from "@/lib/meta";
 import { clearDraft, loadDraft, newReference, useBookings, type Passenger } from "@/lib/storage";
 import { CABINS, FARES, TAX_PER_PAX_SEGMENT, airportBy, fmtDate, fmtMoney, parseYmd, selectionTotal } from "@/lib/data";
+import { fmtCurrency, fmtStamp } from "@/lib/travel";
 
 const SAMPLE = [
   ["Ms", "Mara", "Okafor", "1988-04-17"],
@@ -35,12 +36,14 @@ export default function Booking() {
   const [busy, setBusy] = useState(false);
 
   const s = draft?.search;
+  const fareOffer = draft?.source === "real-fare" ? draft.fareOffer : undefined;
+  const isVirtualFare = !!fareOffer;
   const [pax, setPax] = useState<Passenger[]>(() =>
     s ? [...Array(s.adults).fill("adult"), ...Array(s.children).fill("child")].map((type) => ({ type, title: "", first: "", last: "", dob: "" })) : [],
   );
   const [contact, setContact] = useState({ email: "", phone: "" });
 
-  if (!draft || !s || !draft.segments.length) {
+  if (!draft || !s || (!draft.segments.length && !isVirtualFare)) {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <div className="mx-auto h-20 w-20 rounded-full bg-sand grid place-items-center"><PlaneTakeoff className="h-9 w-9 text-teal-deep" /></div>
@@ -51,9 +54,10 @@ export default function Booking() {
     );
   }
 
-  const totals = draft.segments.map((seg) => selectionTotal(seg, s.cabin, s.adults, s.children));
-  const grand = totals.reduce((a, t) => a + t.total, 0);
-  const lastDate = draft.segments[draft.segments.length - 1].flight.date;
+  const totals = isVirtualFare ? [] : draft.segments.map((seg) => selectionTotal(seg, s.cabin, s.adults, s.children));
+  const grand = fareOffer?.price ?? totals.reduce((a, t) => a + t.total, 0);
+  const totalLabel = fareOffer ? fmtCurrency(grand, fareOffer.currency) : fmtMoney(grand);
+  const lastDate = fareOffer?.returnAt?.slice(0, 10) ?? fareOffer?.departureAt.slice(0, 10) ?? draft.segments[draft.segments.length - 1].flight.date;
 
   const update = (i: number, k: keyof Passenger, v: string) => {
     setPax((prev) => prev.map((p, j) => (j === i ? { ...p, [k]: v } : p)));
@@ -123,12 +127,14 @@ export default function Booking() {
       reference,
       createdAt: new Date().toISOString(),
       status: "confirmed",
+      source: isVirtualFare ? "real-fare" : "demo",
       cabin: s.cabin,
       search: s,
       segments: draft.segments,
+      ...(fareOffer ? { fareOffer, currency: fareOffer.currency } : {}),
       passengers: pax.map((p) => ({ ...p, first: p.first.trim(), last: p.last.trim() })),
       contact: { email: contact.email.trim(), phone: contact.phone.trim() },
-      total: Math.round(grand * 100) / 100,
+      total: fareOffer ? grand : Math.round(grand * 100) / 100,
     });
     setBusy(false);
     if (!res.ok) {
@@ -148,7 +154,14 @@ export default function Booking() {
     <aside className="lg:sticky lg:top-24 rounded-[1.5rem] bg-teal-deep text-cream p-6 h-fit">
       <h2 className="font-display text-2xl">Your trip</h2>
       <div className="mt-4 space-y-4">
-        {draft.segments.map((seg, i) => (
+        {fareOffer ? (
+          <div className="rounded-xl border border-cream/15 bg-cream/5 p-4 text-sm">
+            <div className="text-apricot text-xs uppercase tracking-[0.18em]">Selected provider fare</div>
+            <div className="mt-1 font-medium">{fareOffer.airlineName} · {fareOffer.flightNumber}</div>
+            <div className="mt-1">{airportBy(fareOffer.origin)?.city ?? fareOffer.origin} to {airportBy(fareOffer.destination)?.city ?? fareOffer.destination}</div>
+            <div className="mt-1 text-cream/70">{fmtStamp(fareOffer.departureAt)}{fareOffer.returnAt ? ` · Returns ${fmtStamp(fareOffer.returnAt)}` : ""} · {fareOffer.transfers === 0 ? "Nonstop" : `${fareOffer.transfers} stop${fareOffer.transfers === 1 ? "" : "s"}`}</div>
+          </div>
+        ) : draft.segments.map((seg, i) => (
           <div key={i} className="text-sm border-b border-cream/15 pb-4">
             <div className="text-apricot text-xs uppercase tracking-[0.18em]">{i === 0 ? "Outbound" : "Return"}</div>
             <div className="mt-1 font-medium">{airportBy(seg.flight.from)?.city} to {airportBy(seg.flight.to)?.city}</div>
@@ -158,8 +171,9 @@ export default function Booking() {
       </div>
       <div className="mt-4 flex items-baseline justify-between">
         <span className="text-cream/70 text-sm">Total</span>
-        <span className="font-display text-3xl">{fmtMoney(grand)}</span>
+        <span className="font-display text-3xl">{totalLabel}</span>
       </div>
+      {isVirtualFare && <p className="mt-3 text-xs text-cream/70">Virtual reservation only. This does not reserve the provider fare or issue a real ticket.</p>}
     </aside>
   );
 
@@ -235,9 +249,18 @@ export default function Booking() {
           </form>
         ) : (
           <section aria-labelledby="review-h">
-            <h1 id="review-h" tabIndex={-1} className="font-display text-4xl outline-none">Review before you confirm</h1>
-            <p className="text-muted-foreground mt-2">Everything below is exactly what will appear on your tickets.</p>
-            {draft.segments.map((seg, i) => (
+            <h1 id="review-h" tabIndex={-1} className="font-display text-4xl outline-none">{isVirtualFare ? "Review virtual reservation" : "Review before you confirm"}</h1>
+            <p className="text-muted-foreground mt-2">{isVirtualFare ? "Review the selected quote and traveller details before saving the virtual reservation." : "Everything below is exactly what will appear on your tickets."}</p>
+            {fareOffer ? (
+              <div className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6" data-testid="card-selected-real-fare">
+                <div className="text-xs uppercase tracking-[0.18em] text-apricot">Selected provider quote</div>
+                <h2 className="font-display text-2xl mt-2">{fareOffer.airlineName} · {fareOffer.flightNumber}</h2>
+                <p className="mt-2">{airportBy(fareOffer.origin)?.city ?? fareOffer.origin} → {airportBy(fareOffer.destination)?.city ?? fareOffer.destination}</p>
+                <p className="text-sm text-muted-foreground mt-1">Departs {fmtStamp(fareOffer.departureAt)}{fareOffer.returnAt ? ` · Returns ${fmtStamp(fareOffer.returnAt)}` : ""} · {fareOffer.transfers === 0 ? "Nonstop" : `${fareOffer.transfers} stop${fareOffer.transfers === 1 ? "" : "s"}`}</p>
+                <p className="font-display text-3xl mt-4">{totalLabel}</p>
+                <p className="text-sm text-muted-foreground mt-1">One adult, economy. Indicative provider quote; cabin, baggage, taxes, and final availability are not verified here.</p>
+              </div>
+            ) : draft.segments.map((seg, i) => (
               <div key={i} className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6">
                 <div className="flex justify-between text-sm mb-4">
                   <span className="font-medium text-teal-deep">{i === 0 ? "Outbound" : "Return"} · {fmtDate(seg.flight.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
@@ -261,7 +284,8 @@ export default function Booking() {
               </ul>
               <p className="text-sm text-muted-foreground mt-2">Contact: {contact.email} · {contact.phone}</p>
             </div>
-            <div className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6">
+            {isVirtualFare && <p className="mt-5 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm" role="note">This records a virtual reservation in this browser only. It does not book with the airline, hold the fare, or issue a real ticket.</p>}
+            {!fareOffer && <div className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6">
               <h2 className="font-display text-2xl">Price breakdown</h2>
               <table className="mt-3 w-full text-sm">
                 <caption className="sr-only">Price breakdown per flight</caption>
@@ -278,7 +302,7 @@ export default function Booking() {
                   <tr className="border-t-2 border-teal-deep"><th scope="row" className="text-left py-3 font-display text-xl">Total</th><td className="text-right font-display text-2xl" data-testid="text-total">{fmtMoney(grand)}</td></tr>
                 </tbody>
               </table>
-            </div>
+            </div>}
             {saveError && (
               <div role="alert" className="mt-5 rounded-2xl border border-destructive bg-destructive/5 p-4 text-sm flex gap-3">
                 <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
@@ -289,7 +313,7 @@ export default function Booking() {
               </div>
             )}
             <button onClick={confirm} disabled={busy} className="mt-6 w-full rounded-full bg-teal-deep text-cream font-semibold px-8 py-4 text-lg hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60" data-testid="button-confirm">
-              Confirm booking · {fmtMoney(grand)}
+              {isVirtualFare ? "Save virtual reservation" : "Confirm booking"} · {totalLabel}
             </button>
           </section>
         )}

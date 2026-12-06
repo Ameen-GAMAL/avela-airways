@@ -5,6 +5,7 @@ import { Logo } from "@/components/layout";
 import { usePageMeta } from "@/lib/meta";
 import { useBookings, type Booking, type Passenger } from "@/lib/storage";
 import { CABINS, FARES, airportBy, fmtDate, fmtDuration, fmtMoney, fmtTime, seedInt, type Selection } from "@/lib/data";
+import { fmtCurrency, fmtStamp } from "@/lib/travel";
 import { useCancelFlow } from "./trips";
 
 function Barcode({ value }: { value: string }) {
@@ -112,7 +113,7 @@ export default function TicketPage() {
   const b = bookings.find((x) => x.reference === ref);
   const { ask, dialog } = useCancelFlow();
   const headRef = useRef<HTMLHeadingElement>(null);
-  usePageMeta(b ? `Tickets ${b.reference}` : "Ticket not found", "Your Avela Airways boarding passes, ready to print.");
+  usePageMeta(b ? `${b.source === "real-fare" ? "Virtual reservation" : "Tickets"} ${b.reference}` : "Ticket not found", b?.source === "real-fare" ? "Your saved virtual reservation summary." : "Your Avela Airways boarding passes, ready to print.");
   useEffect(() => {
     headRef.current?.focus();
   }, []);
@@ -138,15 +139,15 @@ export default function TicketPage() {
       {isNew && b.status === "confirmed" && (
         <div role="status" className="no-print mt-5 rounded-2xl bg-teal-deep/10 border border-teal-deep/30 p-4 flex gap-3 rise">
           <CheckCircle2 className="h-5 w-5 text-teal-deep shrink-0 mt-0.5" />
-          <p className="text-sm"><strong>Your booking is confirmed. Your tickets are ready.</strong></p>
+          <p className="text-sm"><strong>{b.source === "real-fare" ? "Your virtual reservation is saved on this device." : "Your booking is confirmed. Your tickets are ready."}</strong></p>
         </div>
       )}
       <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-apricot">Booking reference</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-apricot">{b.source === "real-fare" ? "Virtual reservation reference" : "Booking reference"}</p>
           <h1 ref={headRef} tabIndex={-1} className="font-mono text-5xl md:text-6xl tracking-[0.12em] mt-1 outline-none" data-testid="text-reference">{b.reference}</h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            {b.status === "cancelled" ? <span className="text-destructive font-medium">Cancelled. These passes are void.</span> : "Confirmed"} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {b.segments.length} flight{b.segments.length > 1 ? "s" : ""} · total {fmtMoney(b.total)}
+            {b.status === "cancelled" ? <span className="text-destructive font-medium">{b.source === "real-fare" ? "Cancelled." : "Cancelled. These passes are void."}</span> : b.source === "real-fare" ? "Virtual reservation" : "Confirmed"} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {b.source === "real-fare" ? "1 provider itinerary" : `${b.segments.length} flight${b.segments.length > 1 ? "s" : ""}`} · total {b.currency ? fmtCurrency(b.total, b.currency) : fmtMoney(b.total)}
           </p>
         </div>
         <div className="no-print flex gap-3 flex-wrap">
@@ -155,13 +156,27 @@ export default function TicketPage() {
           </button>
           {b.status === "confirmed" && (
             <button onClick={() => ask(b, "cancel")} className="rounded-full border border-input px-5 py-3 flex items-center gap-2 hover:border-destructive hover:text-destructive" data-testid="button-cancel-booking">
-              <XCircle className="h-4 w-4" /> Cancel booking
+              <XCircle className="h-4 w-4" /> {b.source === "real-fare" ? "Cancel virtual reservation" : "Cancel booking"}
             </button>
           )}
         </div>
       </div>
       <div className="mt-10 space-y-12">
-        {b.segments.map((seg, si) => (
+        {b.source === "real-fare" && b.fareOffer ? (
+          <section aria-labelledby="virtual-itinerary-title" className="rounded-[1.75rem] border border-border bg-card p-6 sm:p-8">
+            <p className="text-xs uppercase tracking-[0.24em] text-apricot">Saved fare quote</p>
+            <h2 id="virtual-itinerary-title" className="font-display text-3xl mt-2">{b.fareOffer.airlineName} · {b.fareOffer.flightNumber}</h2>
+            <p className="font-display text-2xl mt-4">{airportBy(b.fareOffer.origin)?.city ?? b.fareOffer.origin} <span className="text-apricot">to</span> {airportBy(b.fareOffer.destination)?.city ?? b.fareOffer.destination}</p>
+            <dl className="mt-5 grid gap-4 sm:grid-cols-2 text-sm">
+              <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Departs</dt><dd className="mt-1 font-medium">{fmtStamp(b.fareOffer.departureAt)}</dd></div>
+              {b.fareOffer.returnAt && <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Returns</dt><dd className="mt-1 font-medium">{fmtStamp(b.fareOffer.returnAt)}</dd></div>}
+              <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Stops</dt><dd className="mt-1 font-medium">{b.fareOffer.transfers === 0 ? "Nonstop" : `${b.fareOffer.transfers} stop${b.fareOffer.transfers === 1 ? "" : "s"}`}</dd></div>
+              <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Indicative fare</dt><dd className="mt-1 font-display text-2xl">{fmtCurrency(b.fareOffer.price, b.fareOffer.currency)}</dd></div>
+            </dl>
+            <p className="mt-6 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm">This is a virtual reservation saved in this browser. The airline has not been contacted; no fare is held and no real ticket or boarding pass was issued.</p>
+            <a href={b.fareOffer.url} target="_blank" rel="noopener noreferrer nofollow" className="no-print mt-4 inline-flex text-sm text-teal-deep underline underline-offset-4">Check the current offer with the provider</a>
+          </section>
+        ) : b.segments.map((seg, si) => (
           <section key={si} aria-labelledby={`seg-${si}`}>
             <h2 id={`seg-${si}`} className="font-display text-2xl mb-4">
               {si === 0 ? "Outbound" : "Return"} · {fmtDate(seg.flight.date, { weekday: "long", day: "numeric", month: "long" })}
@@ -172,7 +187,7 @@ export default function TicketPage() {
           </section>
         ))}
       </div>
-      <p className="mt-10 text-xs text-muted-foreground max-w-2xl">Times shown are local. Arrive at the airport two hours before departure, gates close 20 minutes before.</p>
+      {b.source !== "real-fare" && <p className="mt-10 text-xs text-muted-foreground max-w-2xl">Times shown are local. Arrive at the airport two hours before departure, gates close 20 minutes before.</p>}
     </div>
   );
 }

@@ -180,7 +180,7 @@ components:
         content:
           type: string
           minLength: 1
-          maxLength: 1200
+          maxLength: 6000
       required: [role, content]
     AssistantChatInput:
       type: object
@@ -214,6 +214,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AssistantSource"
+        fareOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RealFare"
       required: [reply, sources]
     AssistantError:
       type: object

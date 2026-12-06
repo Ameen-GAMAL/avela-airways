@@ -87,7 +87,7 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary Send a message to the Avela travel assistant
  */
-export const sendAssistantMessageBodyMessagesItemContentMax = 1200;
+export const sendAssistantMessageBodyMessagesItemContentMax = 6000;
 
 export const sendAssistantMessageBodyMessagesMax = 10;
 
@@ -107,7 +107,20 @@ export const SendAssistantMessageResponse = zod.object({
   "label": zod.string(),
   "url": zod.string().nullable(),
   "retrievedAt": zod.string().nullable()
-}))
+})),
+  "fareOptions": zod.array(zod.object({
+  "airlineName": zod.string(),
+  "airlineCode": zod.string(),
+  "flightNumber": zod.string(),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "departureAt": zod.string(),
+  "returnAt": zod.string().nullable(),
+  "price": zod.number(),
+  "currency": zod.string(),
+  "transfers": zod.int(),
+  "url": zod.string()
+})).optional()
 })
 
 

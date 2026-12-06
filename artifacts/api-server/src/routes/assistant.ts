@@ -29,6 +29,8 @@ type ToolCall = {
   id: string;
   function: { name: string; arguments: string };
 };
+type FareOption = Awaited<ReturnType<typeof realFares>>["offers"][number];
+type ToolResult = { content: string; source?: Source; fareOptions?: FareOption[] };
 type ModelMessage = {
   role?: string;
   content?: string | null;
@@ -54,8 +56,9 @@ Be warm, concise, and useful. Do not use emojis.
 Use search_real_fares whenever the visitor asks for real ticket prices or availability. The server fetches and validates fare data through its travel API, then sends the result back in this conversation before you answer. Use get_destination_weather whenever they ask about current or upcoming weather; the server likewise fetches the shared weather API result and sends it back before you answer. Ask a brief clarifying question when required route, date, or destination information is missing.
 Never invent fares, availability, weather, reservations, or ticket details. Real fare results are cached indicative results from the provider and may be outdated; explain that users must verify the current offer with the provider. If the fare search tool says it is not configured or returns no data, say so plainly and direct visitors to the regular flight search page if useful. Never substitute fictional demo fares for real prices.
 When fare results are returned, compare the listed choices by price and stops, identify the lowest listed option, and explain trade-offs simply. Do not invent flight duration, baggage, taxes, or other details not in the API result.
+You may guide visitors through the site's virtual reservation flow after they choose a returned fare. Keep passenger names, dates of birth, email and phone in the booking form, not chat. A virtual reservation is saved only in this browser and never books with the airline or issues a real ticket.
 Weather forecasts only cover the dates returned by the weather tool. If no weather data is returned, explain that rather than guessing.
-Never claim to book, reserve, cancel, or issue tickets. Never ask for passenger names, payment details, or other sensitive personal information. You can explain the website and discuss trip ideas, but only factual live flight/weather claims may come from tools.`;
+Never claim to book, reserve, cancel, or issue a real ticket. You may guide the user through the site's local virtual demo reservation, but be explicit that it does not contact an airline or issue a real ticket. Never ask for passenger names, payment details, or other sensitive personal information. You can explain the website and discuss trip ideas, but only factual live flight/weather claims may come from tools.`;
 
 const tools = [
   {
@@ -152,7 +155,7 @@ async function callModel(
       model: model.id,
       messages,
       tools,
-      max_tokens: 8192,
+      max_tokens: 1600,
     }),
     signal: AbortSignal.timeout(20_000),
   });
@@ -249,6 +252,7 @@ async function searchRealFares(args: Record<string, unknown>) {
     return {
       available: result.offers.length > 0,
       ...result,
+      offers: result.offers.slice(0, 5),
       ...(result.offers.length === 0 ? { message: "No cached fares were found for those dates." } : {}),
     };
   } catch (error) {
@@ -259,7 +263,7 @@ async function searchRealFares(args: Record<string, unknown>) {
   }
 }
 
-async function runTool(call: ToolCall): Promise<{ content: string; source?: Source }> {
+async function runTool(call: ToolCall): Promise<ToolResult> {
   let args: Record<string, unknown>;
   try {
     const parsed = JSON.parse(call.function.arguments);
@@ -293,8 +297,10 @@ async function runTool(call: ToolCall): Promise<{ content: string; source?: Sour
 
   if (call.function.name === "search_real_fares") {
     const result = await searchRealFares(args);
+    const fareOptions = "offers" in result ? result.offers : [];
     return {
       content: JSON.stringify(result),
+      ...(fareOptions.length ? { fareOptions } : {}),
       ...(result && typeof result === "object" && "available" in result && result.available
         ? {
             source: {
@@ -319,10 +325,16 @@ function canTryAnotherModel(error: unknown) {
   return error instanceof Error;
 }
 
+function safeReply(value: unknown) {
+  if (typeof value !== "string") return "";
+  const reply = value.trim();
+  return reply.length > 5600 ? `${reply.slice(0, 5599).trimEnd()}…` : reply;
+}
+
 async function createReply(
   messages: ChatMessage[],
   apiKey: string,
-): Promise<{ reply: string; sources: Source[] }> {
+): Promise<{ reply: string; sources: Source[]; fareOptions?: FareOption[] }> {
   const candidates = (await getFreeToolModels()).slice(0, 5);
   if (candidates.length === 0) throw new Error("No verified free model with tool support is available");
 
@@ -336,6 +348,7 @@ async function createReply(
       const first = await callModel(model, thread, apiKey);
       const toolCalls = Array.isArray(first.tool_calls) ? first.tool_calls.slice(0, 3) : [];
       const sources: Source[] = [];
+      const fareOptions: FareOption[] = [];
 
       if (toolCalls.length > 0) {
         thread.push({
@@ -345,6 +358,7 @@ async function createReply(
         });
         for (const call of toolCalls) {
           const result = await runTool(call);
+          if (result.fareOptions) fareOptions.push(...result.fareOptions);
           if (result.source && !sources.some((source) => source.kind === result.source?.kind)) {
             sources.push(result.source);
           }
@@ -356,12 +370,16 @@ async function createReply(
           });
         }
         const finalMessage = await callModel(model, thread, apiKey);
-        const reply = typeof finalMessage.content === "string" ? finalMessage.content.trim() : "";
+        const reply = safeReply(finalMessage.content);
         if (!reply) throw new Error("The free model returned an empty reply");
-        return SendAssistantMessageResponse.parse({ reply, sources });
+        return SendAssistantMessageResponse.parse({
+          reply,
+          sources,
+          ...(fareOptions.length ? { fareOptions } : {}),
+        });
       }
 
-      const reply = typeof first.content === "string" ? first.content.trim() : "";
+      const reply = safeReply(first.content);
       if (!reply) throw new Error("The free model returned an empty reply");
       return SendAssistantMessageResponse.parse({ reply, sources });
     } catch (error) {
@@ -391,7 +409,11 @@ function withinRateLimit(ip: string) {
 router.post("/assistant/chat", async (req, res): Promise<void> => {
   const parsed = SendAssistantMessageBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "Please send a valid message (up to 10 recent messages)." });
+    res.status(400).json({ error: "Send up to 10 recent messages, with assistant replies up to 6,000 characters." });
+    return;
+  }
+  if (parsed.data.messages.some((message) => message.role === "user" && message.content.length > 1200)) {
+    res.status(400).json({ error: "User messages must be 1,200 characters or fewer." });
     return;
   }
   const ip = req.ip || req.socket.remoteAddress || "unknown";

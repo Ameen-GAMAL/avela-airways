@@ -4,6 +4,7 @@ import { ExternalLink, Radar, Info, AlertTriangle, KeyRound, SearchX } from "luc
 import { useGetRealFares, getGetRealFaresQueryKey, type GetRealFaresParams } from "@workspace/api-client-react";
 import { CABINS, airportBy, fmtDate, serializeSearch, type SearchParams } from "@/lib/data";
 import { fmtCurrency, fmtStamp, problemOf } from "@/lib/travel";
+import { saveFareDraft } from "@/lib/storage";
 import { RetryButton } from "./retry-button";
 
 export function RealFares({ p }: { p: SearchParams }) {
@@ -11,6 +12,7 @@ export function RealFares({ p }: { p: SearchParams }) {
   const params: GetRealFaresParams = { from: p.from, to: p.to, depart: p.depart, ...(p.trip === "return" ? { ret: p.ret } : {}), adults: p.adults, children: p.children, cabin: p.cabin };
   const key = JSON.stringify(params);
   const [requested, setRequested] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState("");
   const active = requested === key;
   const q = useGetRealFares(params, { query: { enabled: active, retry: false, staleTime: 10 * 60_000, queryKey: getGetRealFaresQueryKey(params) } });
   const supported = p.adults === 1 && p.children === 0 && p.cabin === "economy";
@@ -18,6 +20,14 @@ export function RealFares({ p }: { p: SearchParams }) {
   const scope = p.trip === "return" ? "round trip" : "one way";
   const from = airportBy(p.from)?.city ?? p.from;
   const to = airportBy(p.to)?.city ?? p.to;
+  const continueVirtually = (offer: NonNullable<typeof q.data>["offers"][number]) => {
+    setSaveError("");
+    if (!saveFareDraft(offer)) {
+      setSaveError("This browser could not save the virtual reservation draft. Enable site storage and try again.");
+      return;
+    }
+    setLocation("/booking");
+  };
 
   return (
     <section className="mt-8" aria-labelledby="real-h">
@@ -61,6 +71,7 @@ export function RealFares({ p }: { p: SearchParams }) {
         </div>
       ) : q.data ? (
         <>
+          {saveError && <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
           <div className="mt-6 rounded-2xl bg-sand/60 border border-border p-4 text-sm" data-testid="text-fares-notice">
             <p><strong>Source:</strong> {q.data.source} · <strong>Retrieved:</strong> {fmtStamp(q.data.retrievedAt)}</p>
             <p className="mt-1 text-muted-foreground">{q.data.notice}</p>
@@ -79,9 +90,14 @@ export function RealFares({ p }: { p: SearchParams }) {
                 <div className="sm:text-right">
                   <div className="text-xs text-muted-foreground">1 adult, {scope}, indicative</div>
                   <div className="font-display text-3xl" data-testid={`text-real-price-${i}`}>{fmtCurrency(o.price, o.currency)}</div>
-                  <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex items-center gap-1.5 text-sm underline underline-offset-4 text-teal-deep" data-testid={`link-provider-${i}`}>
-                    View on provider site <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
-                  </a>
+                  <div className="mt-2 flex flex-wrap gap-3 sm:justify-end">
+                    <button type="button" onClick={() => continueVirtually(o)} className="rounded-full bg-teal-deep px-4 py-2 text-sm font-medium text-cream hover:brightness-110" data-testid={`button-virtual-reservation-${i}`}>
+                      Continue virtually
+                    </button>
+                    <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-sm underline underline-offset-4 text-teal-deep" data-testid={`link-provider-${i}`}>
+                      View on provider site <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  </div>
                 </div>
               </li>
             ))}

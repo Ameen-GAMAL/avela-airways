@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePageMeta } from "@/lib/meta";
 import { useBookings, type Booking } from "@/lib/storage";
 import { CABINS, airportBy, fmtDate, fmtMoney, img, todayYmd } from "@/lib/data";
+import { fmtCurrency } from "@/lib/travel";
 
 export function useCancelFlow() {
   const { setStatus, remove, restore } = useBookings();
@@ -23,8 +24,8 @@ export function useCancelFlow() {
       return;
     }
     toast({
-      title: mode === "cancel" ? `Booking ${b.reference} cancelled` : `Booking ${b.reference} removed from this device`,
-      description: mode === "cancel" ? "Tickets are now marked void." : "Its details have been erased from local storage.",
+      title: mode === "cancel" ? `${b.source === "real-fare" ? "Virtual reservation" : "Booking"} ${b.reference} cancelled` : `Booking ${b.reference} removed from this device`,
+      description: mode === "cancel" ? b.source === "real-fare" ? "The local virtual reservation is marked cancelled. The provider is not contacted." : "Tickets are now marked void." : "Its details have been erased from local storage.",
       action: (
         <ToastAction
           altText="Undo"
@@ -44,17 +45,17 @@ export function useCancelFlow() {
     <AlertDialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
       <AlertDialogContent className="rounded-[1.5rem] bg-card">
         <AlertDialogHeader>
-          <AlertDialogTitle className="font-display text-2xl">{target?.mode === "cancel" ? `Cancel booking ${target.b.reference}?` : `Remove ${target?.b.reference} from this device?`}</AlertDialogTitle>
+          <AlertDialogTitle className="font-display text-2xl">{target?.mode === "cancel" ? `Cancel ${target.b.source === "real-fare" ? "virtual reservation" : "booking"} ${target.b.reference}?` : `Remove ${target?.b.reference} from this device?`}</AlertDialogTitle>
           <AlertDialogDescription>
             {target?.mode === "cancel"
-              ? "All boarding passes for every traveller will be marked void. You'll have a few seconds to undo."
+              ? target.b.source === "real-fare" ? "This marks the local virtual reservation cancelled; it does not contact the airline. You'll have a few seconds to undo." : "All boarding passes for every traveller will be marked void. You'll have a few seconds to undo."
               : "This permanently erases the booking and its sample passenger details from this browser."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="rounded-full" data-testid="button-keep">Keep booking</AlertDialogCancel>
+          <AlertDialogCancel className="rounded-full" data-testid="button-keep">Keep reservation</AlertDialogCancel>
           <AlertDialogAction onClick={run} className="rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid="button-confirm-cancel">
-            {target?.mode === "cancel" ? "Yes, cancel" : "Yes, remove"}
+             {target?.mode === "cancel" ? "Yes, cancel" : "Yes, remove"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -66,12 +67,14 @@ export function useCancelFlow() {
 const destImg: Record<string, string> = { LIS: "lisbon.jpg", KIX: "kyoto.jpg", KEF: "reykjavik.jpg", RAK: "marrakech.jpg", CPT: "capetown.jpg" };
 
 export default function Trips() {
-  usePageMeta("My trips", "View, print and cancel your Avela Airways bookings.");
+  usePageMeta("My trips", "View, print and manage your saved Avela Airways trips.");
   const { bookings, loadError } = useBookings();
   const { ask, dialog } = useCancelFlow();
   const [tab, setTab] = useState<"upcoming" | "past" | "cancelled">("upcoming");
   const today = todayYmd();
-  const lastDate = (b: Booking) => b.segments[b.segments.length - 1].flight.date;
+  const lastDate = (b: Booking) => b.source === "real-fare" && b.fareOffer
+    ? (b.fareOffer.returnAt ?? b.fareOffer.departureAt).slice(0, 10)
+    : b.segments[b.segments.length - 1].flight.date;
   const groups = {
     upcoming: bookings.filter((b) => b.status === "confirmed" && lastDate(b) >= today),
     past: bookings.filter((b) => b.status === "confirmed" && lastDate(b) < today),
@@ -83,8 +86,8 @@ export default function Trips() {
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-12">
       {dialog}
       <p className="text-xs uppercase tracking-[0.3em] text-apricot">My trips</p>
-      <h1 className="font-display text-5xl md:text-6xl mt-2">Everything you've booked</h1>
-      <p className="text-muted-foreground mt-3 max-w-2xl">Saved in this browser only. Clearing site data or switching device will remove them, so print any ticket you'd like to keep.</p>
+      <h1 className="font-display text-5xl md:text-6xl mt-2">Your saved trips</h1>
+      <p className="text-muted-foreground mt-3 max-w-2xl">Trip records stay in this browser. A virtual fare reservation is a saved quote, not an airline booking or ticket.</p>
 
       {loadError && (
         <div role="alert" className="mt-6 rounded-2xl border border-destructive bg-destructive/5 p-4 flex gap-3 text-sm">
@@ -113,8 +116,10 @@ export default function Trips() {
       ) : (
         <ul className="mt-8 space-y-5">
           {list.map((b) => {
-            const first = b.segments[0].flight;
-            const dest = first.to;
+            const fareOffer = b.source === "real-fare" ? b.fareOffer : undefined;
+            const first = b.segments[0]?.flight;
+            const origin = fareOffer?.origin ?? first?.from ?? b.search.from;
+            const dest = fareOffer?.destination ?? first?.to ?? b.search.to;
             const pic = destImg[dest];
             return (
               <li key={b.reference} className={`rounded-[1.75rem] border border-border bg-card overflow-hidden grid md:grid-cols-[14rem_1fr] rise ${b.status === "cancelled" ? "opacity-75" : ""}`} data-testid={`card-trip-${b.reference}`}>
@@ -125,29 +130,30 @@ export default function Trips() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="font-mono text-sm text-muted-foreground">Ref {b.reference}</div>
-                      <h2 className="font-display text-3xl mt-1">{airportBy(first.from)?.city} to {airportBy(dest)?.city}</h2>
+                      {fareOffer && <p className="text-xs uppercase tracking-[0.18em] text-apricot mt-2">Virtual reservation</p>}
+                      <h2 className="font-display text-3xl mt-1">{airportBy(origin)?.city ?? origin} to {airportBy(dest)?.city ?? dest}</h2>
                       <p className="text-muted-foreground text-sm mt-1">
-                        {fmtDate(first.date)}{b.segments[1] && ` to ${fmtDate(b.segments[1].flight.date)}`} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {CABINS[b.cabin].label}
+                        {fmtDate(fareOffer?.departureAt.slice(0, 10) ?? first?.date ?? b.search.depart)}{fareOffer?.returnAt ? ` to ${fmtDate(fareOffer.returnAt.slice(0, 10))}` : b.segments[1] ? ` to ${fmtDate(b.segments[1].flight.date)}` : ""} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {CABINS[b.cabin].label}
                       </p>
                     </div>
                     <span className={`rounded-full px-3 py-1 text-xs font-medium ${b.status === "cancelled" ? "bg-destructive/10 text-destructive" : "bg-teal-deep/10 text-teal-deep"}`} data-testid={`status-${b.reference}`}>
-                      {b.status === "cancelled" ? "Cancelled" : "Confirmed"}
+                      {b.status === "cancelled" ? "Cancelled" : fareOffer ? "Virtual" : "Confirmed"}
                     </span>
                   </div>
                   <div className="mt-5 flex flex-wrap items-center gap-3">
                     <Link href={`/ticket/${b.reference}`} className="rounded-full bg-teal-deep text-cream px-5 py-2.5 text-sm font-medium flex items-center gap-2 hover:brightness-110" data-testid={`link-ticket-${b.reference}`}>
-                      <Ticket className="h-4 w-4" /> {b.status === "cancelled" ? "View void tickets" : "View tickets"}
+                      <Ticket className="h-4 w-4" /> {fareOffer ? "View reservation" : b.status === "cancelled" ? "View void tickets" : "View tickets"}
                     </Link>
                     {b.status === "confirmed" ? (
                       <button onClick={() => ask(b, "cancel")} className="rounded-full border border-input px-5 py-2.5 text-sm flex items-center gap-2 hover:border-destructive hover:text-destructive" data-testid={`button-cancel-${b.reference}`}>
-                        <XCircle className="h-4 w-4" /> Cancel booking
+                        <XCircle className="h-4 w-4" /> {fareOffer ? "Cancel virtual reservation" : "Cancel booking"}
                       </button>
                     ) : (
                       <button onClick={() => ask(b, "delete")} className="rounded-full border border-input px-5 py-2.5 text-sm flex items-center gap-2 hover:border-destructive hover:text-destructive" data-testid={`button-delete-${b.reference}`}>
                         <Trash2 className="h-4 w-4" /> Remove from device
                       </button>
                     )}
-                    <span className="ml-auto font-display text-2xl">{fmtMoney(b.total)}</span>
+                    <span className="ml-auto font-display text-2xl">{b.currency ? fmtCurrency(b.total, b.currency) : fmtMoney(b.total)}</span>
                   </div>
                 </div>
               </li>

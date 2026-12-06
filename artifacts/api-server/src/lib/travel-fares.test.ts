@@ -291,14 +291,17 @@ test("converts provider failures into safe errors and honors upstream rate limit
   assert.equal(providerCalls, 1);
 });
 
-test("keeps real fare links and data outside the fictional demo booking flow", async () => {
+test("connects real fare offers to browser-only virtual reservations", async () => {
   const component = await readFile(new URL("../../../avela-airways/src/components/real-fares.tsx", import.meta.url), "utf8");
-  const flights = await readFile(new URL("../../../avela-airways/src/pages/flights.tsx", import.meta.url), "utf8");
   const storage = await readFile(new URL("../../../avela-airways/src/lib/storage.ts", import.meta.url), "utf8");
+  const booking = await readFile(new URL("../../../avela-airways/src/pages/booking.tsx", import.meta.url), "utf8");
 
   assert.match(component, /href=\{o\.url\} target="_blank" rel="noopener noreferrer nofollow"/);
-  assert.doesNotMatch(component, /\b(?:saveDraft|useBookings|newReference)\b|["'`]\/booking\b/);
-  assert.match(flights, /mode === "real" \? \(\s*<>[\s\S]*?<RealFares p=\{p\} \/>[\s\S]*?<\/>\s*\) : \(\s*<>/);
-  assert.match(storage, /export type Draft = \{ search: SearchParams; segments: Selection\[\] \};/);
-  assert.doesNotMatch(storage, /\bRealFare\b/);
+  assert.match(component, /Continue virtually/);
+  assert.match(component, /saveFareDraft\(offer\)/);
+  assert.match(component, /setLocation\("\/booking"\)/);
+  assert.match(storage, /export function saveFareDraft\(fareOffer: RealFare\)/);
+  assert.match(storage, /source: "real-fare"/);
+  assert.match(booking, /This records a virtual reservation in this browser only/);
+  assert.match(booking, /source: isVirtualFare \? "real-fare" : "demo"/);
 });
