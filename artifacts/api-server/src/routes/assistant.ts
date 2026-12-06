@@ -1,8 +1,14 @@
 import { Router, type IRouter } from "express";
 import {
+  GetDestinationWeatherQueryParams,
+  GetRealFaresQueryParams,
   SendAssistantMessageBody,
   SendAssistantMessageResponse,
 } from "@workspace/api-zod";
+import { knownAirport } from "../lib/travel-airports";
+import { realFares } from "../lib/travel-fares";
+import { destinationWeather } from "../lib/travel-weather";
+import { TravelError } from "../lib/travel-provider";
 
 const router: IRouter = Router();
 
@@ -45,8 +51,9 @@ const airports: Record<string, Airport> = {
 
 const systemPrompt = `You are Ask Avela, the travel assistant for Avela Airways, a fictional airline demo.
 Be warm, concise, and useful. Do not use emojis.
-Use search_real_fares whenever the visitor asks for real ticket prices or availability. Use get_destination_weather whenever they ask about current or upcoming weather. Ask a brief clarifying question when required route, date, or destination information is missing.
+Use search_real_fares whenever the visitor asks for real ticket prices or availability. The server fetches and validates fare data through its travel API, then sends the result back in this conversation before you answer. Use get_destination_weather whenever they ask about current or upcoming weather; the server likewise fetches the shared weather API result and sends it back before you answer. Ask a brief clarifying question when required route, date, or destination information is missing.
 Never invent fares, availability, weather, reservations, or ticket details. Real fare results are cached indicative results from the provider and may be outdated; explain that users must verify the current offer with the provider. If the fare search tool says it is not configured or returns no data, say so plainly and direct visitors to the regular flight search page if useful. Never substitute fictional demo fares for real prices.
+When fare results are returned, compare the listed choices by price and stops, identify the lowest listed option, and explain trade-offs simply. Do not invent flight duration, baggage, taxes, or other details not in the API result.
 Weather forecasts only cover the dates returned by the weather tool. If no weather data is returned, explain that rather than guessing.
 Never claim to book, reserve, cancel, or issue tickets. Never ask for passenger names, payment details, or other sensitive personal information. You can explain the website and discuss trip ideas, but only factual live flight/weather claims may come from tools.`;
 
@@ -56,7 +63,7 @@ const tools = [
     function: {
       name: "search_real_fares",
       description:
-        "Search real, recently cached flight fares for a route and departure date. Use only when the visitor asks about flight prices or availability. These are indicative fares, not a live guarantee or Avela booking.",
+        "Ask the server to fetch validated, cached fares from the shared travel API for a route and date. The server returns the fare data to you to explain; never access a provider directly. These are indicative fares, not a live guarantee or Avela booking.",
       parameters: {
         type: "object",
         properties: {
@@ -64,7 +71,6 @@ const tools = [
           destination: { type: "string", description: "Avela airport code such as LIS, RAK, or KIX." },
           departureDate: { type: "string", description: "Departure date in YYYY-MM-DD format." },
           returnDate: { type: "string", description: "Optional return date in YYYY-MM-DD format." },
-          currency: { type: "string", enum: ["EUR", "USD"] },
         },
         required: ["origin", "destination", "departureDate"],
         additionalProperties: false,
@@ -100,8 +106,6 @@ const preferredFreeModels = [
   "google/gemma-4-31b-it:free",
 ];
 let modelCache: { expiresAt: number; models: FreeModel[] } | undefined;
-const weatherCache = new Map<string, { expiresAt: number; value: unknown }>();
-const fareCache = new Map<string, { expiresAt: number; value: unknown }>();
 const requestTimes = new Map<string, number[]>();
 
 function isZeroPrice(value: string | undefined) {
@@ -179,54 +183,35 @@ function validateRouteDate(date: unknown): date is string {
   return daysAhead >= 0 && daysAhead <= 330;
 }
 
-function cacheSet(
-  cache: Map<string, { expiresAt: number; value: unknown }>,
-  key: string,
-  value: unknown,
-) {
-  if (cache.size >= 100) {
-    const oldest = cache.keys().next().value;
-    if (oldest) cache.delete(oldest);
-  }
-  cache.set(key, { expiresAt: Date.now() + 5 * 60_000, value });
-}
-
 async function getWeather(airportCode: unknown, days: unknown) {
-  if (typeof airportCode !== "string" || !airports[airportCode.toUpperCase()]) {
+  if (typeof airportCode !== "string" || !knownAirport(airportCode.toUpperCase())) {
     return { available: false, message: "That airport is not in Avela's supported destinations." };
   }
   const airport = airports[airportCode.toUpperCase()];
   const forecastDays =
     typeof days === "number" && Number.isInteger(days) ? Math.max(1, Math.min(7, days)) : 7;
-  const cacheKey = `${airport.code}:${forecastDays}`;
-  const cached = weatherCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.value;
-
-  const url = new URL("https://api.open-meteo.com/v1/forecast");
-  url.search = new URLSearchParams({
-    latitude: String(airport.latitude),
-    longitude: String(airport.longitude),
-    current:
-      "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-    forecast_days: String(forecastDays),
-    timezone: "auto",
-  }).toString();
-  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) return { available: false, message: "Weather data is temporarily unavailable." };
-  const data = (await response.json()) as Record<string, unknown>;
-  const value = {
-    available: true,
-    city: airport.city,
-    airportCode: airport.code,
-    timezone: data.timezone,
-    current: data.current,
-    daily: data.daily,
-    attribution: "Open-Meteo",
-    forecastDays,
-  };
-  cacheSet(weatherCache, cacheKey, value);
-  return value;
+  const query = GetDestinationWeatherQueryParams.safeParse({
+    airport: airport.code,
+    units: "celsius",
+  });
+  if (!query.success) {
+    return { available: false, message: "Choose a supported destination for the weather lookup." };
+  }
+  try {
+    const result = await destinationWeather(query.data.airport, query.data.units);
+    return {
+      available: true,
+      city: airport.city,
+      ...result,
+      days: result.days.slice(0, forecastDays),
+      attribution: "Open-Meteo",
+    };
+  } catch (error) {
+    return {
+      available: false,
+      message: error instanceof TravelError ? error.message : "Weather data is temporarily unavailable.",
+    };
+  }
 }
 
 async function searchRealFares(args: Record<string, unknown>) {
@@ -234,9 +219,8 @@ async function searchRealFares(args: Record<string, unknown>) {
   const destination = typeof args.destination === "string" ? args.destination.toUpperCase() : "";
   const departureDate = args.departureDate;
   const returnDate = args.returnDate;
-  const currency = args.currency === "USD" ? "USD" : "EUR";
 
-  if (!airports[origin] || !airports[destination] || origin === destination) {
+  if (!knownAirport(origin) || !knownAirport(destination) || origin === destination) {
     return { available: false, message: "Choose two different supported Avela airport codes." };
   }
   if (!validateRouteDate(departureDate)) {
@@ -245,69 +229,34 @@ async function searchRealFares(args: Record<string, unknown>) {
   if (returnDate !== undefined && (!validateRouteDate(returnDate) || returnDate < departureDate)) {
     return { available: false, message: "The return date must follow the departure date and be within 330 days." };
   }
-  const token = process.env.TRAVELPAYOUTS_API_TOKEN;
-  if (!token) {
+  const query = GetRealFaresQueryParams.safeParse({
+    from: origin,
+    to: destination,
+    depart: departureDate,
+    ...(typeof returnDate === "string" ? { ret: returnDate } : {}),
+    adults: 1,
+    children: 0,
+    cabin: "economy",
+  });
+  if (!query.success) {
     return {
       available: false,
-      message:
-        "Real fare search is not configured yet. Do not use fictional Avela prices as a substitute.",
+      message: "The fare request is not valid for the supported one-adult economy search.",
     };
   }
-
-  const cacheKey = JSON.stringify({ origin, destination, departureDate, returnDate, currency });
-  const cached = fareCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.value;
-
-  const url = new URL("https://api.travelpayouts.com/aviasales/v3/prices_for_dates");
-  url.search = new URLSearchParams({
-    origin,
-    destination,
-    departure_at: departureDate,
-    one_way: returnDate ? "false" : "true",
-    currency,
-    sorting: "price",
-    limit: "5",
-    page: "1",
-  }).toString();
-  if (typeof returnDate === "string") url.searchParams.set("return_at", returnDate);
-  const response = await fetch(url, {
-    headers: { "X-Access-Token": token },
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!response.ok) {
-    return { available: false, message: "The fare provider could not return prices right now." };
+  try {
+    const result = await realFares(query.data);
+    return {
+      available: result.offers.length > 0,
+      ...result,
+      ...(result.offers.length === 0 ? { message: "No cached fares were found for those dates." } : {}),
+    };
+  } catch (error) {
+    return {
+      available: false,
+      message: error instanceof TravelError ? error.message : "Fare data is temporarily unavailable.",
+    };
   }
-  const payload = (await response.json()) as { success?: boolean; data?: unknown };
-  const offers = Array.isArray(payload.data)
-    ? payload.data.slice(0, 5).map((offer) => {
-        const fare = offer as Record<string, unknown>;
-        return {
-          airline: fare.airline,
-          flightNumber: fare.flight_number,
-          origin: fare.origin_airport ?? fare.origin,
-          destination: fare.destination_airport ?? fare.destination,
-          departureAt: fare.departure_at,
-          returnAt: fare.return_at,
-          transfers: fare.transfers,
-          price: fare.price,
-          currency: fare.currency ?? currency,
-          providerLink:
-            typeof fare.link === "string" && fare.link.startsWith("/")
-              ? `https://www.aviasales.com${fare.link}`
-              : "https://www.aviasales.com/",
-        };
-      })
-    : [];
-  const value = {
-    available: Boolean(payload.success) && offers.length > 0,
-    source: "Aviasales via Travelpayouts",
-    priceScope: "Cached indicative fares found by recent searches; availability and final price can change.",
-    retrievedAt: new Date().toISOString(),
-    offers,
-    ...(offers.length === 0 ? { message: "No cached fares were found for those dates." } : {}),
-  };
-  cacheSet(fareCache, cacheKey, value);
-  return value;
 }
 
 async function runTool(call: ToolCall): Promise<{ content: string; source?: Source }> {
