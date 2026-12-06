@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ExternalLink, Radar, Info, AlertTriangle, KeyRound, SearchX } from "lucide-react";
-import { useGetRealFares, getGetRealFaresQueryKey, type GetRealFaresParams } from "@workspace/api-client-react";
-import { CABINS, airportBy, fmtDate, serializeSearch, type SearchParams } from "@/lib/data";
-import { fmtCurrency, fmtStamp, problemOf } from "@/lib/travel";
+import { CalendarDays, ExternalLink, Radar, Info, AlertTriangle, KeyRound, LoaderCircle, SearchX } from "lucide-react";
+import { useGetRealFares, getGetRealFaresQueryKey, getGetRealFaresQueryOptions, type GetRealFaresParams } from "@workspace/api-client-react";
+import { addDays, CABINS, airportBy, fmtDate, MAX_DAYS_AHEAD, serializeSearch, todayYmd, type SearchParams } from "@/lib/data";
+import { fmtCurrency, fmtStamp, problemOf, withMode } from "@/lib/travel";
 import { saveFareDraft } from "@/lib/storage";
 import { RetryButton } from "./retry-button";
 
@@ -12,10 +13,49 @@ export function RealFares({ p }: { p: SearchParams }) {
   const params: GetRealFaresParams = { from: p.from, to: p.to, depart: p.depart, ...(p.trip === "return" ? { ret: p.ret } : {}), adults: p.adults, children: p.children, cabin: p.cabin };
   const key = JSON.stringify(params);
   const [requested, setRequested] = useState<string | null>(null);
+  const [nearbyRequestedKey, setNearbyRequestedKey] = useState<string | null>(null);
   const [saveError, setSaveError] = useState("");
   const active = requested === key;
   const q = useGetRealFares(params, { query: { enabled: active, retry: false, staleTime: 10 * 60_000, queryKey: getGetRealFaresQueryKey(params) } });
   const supported = p.adults === 1 && p.children === 0 && p.cabin === "economy";
+  const nearbyDates = useMemo(() => {
+    const today = todayYmd();
+    const latest = addDays(today, MAX_DAYS_AHEAD);
+    return [-3, -2, -1, 1, 2, 3].flatMap((offset) => {
+      const depart = addDays(p.depart, offset);
+      const ret = p.trip === "return" ? addDays(p.ret, offset) : undefined;
+      if (depart < today || depart > latest || (ret && (ret < depart || ret > latest))) return [];
+      const search: SearchParams = { ...p, depart, ...(ret ? { ret } : {}) };
+      const nearbyParams: GetRealFaresParams = {
+        from: p.from,
+        to: p.to,
+        depart,
+        ...(ret ? { ret } : {}),
+        adults: p.adults,
+        children: p.children,
+        cabin: p.cabin,
+      };
+      return [{ search, params: nearbyParams }];
+    });
+  }, [p.from, p.to, p.depart, p.ret, p.trip, p.adults, p.children, p.cabin]);
+  const nearbyQueries = useQueries({
+    queries: nearbyDates.map(({ params: nearbyParams }) => getGetRealFaresQueryOptions(nearbyParams, {
+      query: {
+        enabled: supported && nearbyRequestedKey === key,
+        retry: false,
+        staleTime: 10 * 60_000,
+      },
+    })),
+  });
+  const nearbyActive = supported && nearbyRequestedKey === key;
+  const checkingNearby = nearbyActive && nearbyQueries.some((result) => result.isFetching);
+  const nearbyHasErrors = nearbyQueries.some((result) => result.isError);
+  const availableDates = nearbyDates.flatMap((candidate, index) => {
+    const offers = nearbyQueries[index]?.data?.offers ?? [];
+    if (!offers.length) return [];
+    const lowest = offers.reduce((best, offer) => offer.price < best.price ? offer : best);
+    return [{ ...candidate, lowest, offerCount: offers.length }];
+  });
   const problem = problemOf(q.error);
   const scope = p.trip === "return" ? "round trip" : "one way";
   const from = airportBy(p.from)?.city ?? p.from;
@@ -68,6 +108,81 @@ export function RealFares({ p }: { p: SearchParams }) {
           <h2 className="font-display text-2xl mt-3">No cached quotes for these dates</h2>
           <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">The provider has nothing recent for this route. Try other dates, or check later.</p>
           <p className="text-xs text-muted-foreground mt-3">Source {q.data.source}, checked {fmtStamp(q.data.retrievedAt)}.</p>
+          {nearbyDates.length > 0 && (
+            <div className="mt-5">
+              {!nearbyActive ? (
+                <>
+                  <p className="text-sm text-foreground/80">Check up to six dates within three days, keeping your trip length the same.</p>
+                  <button
+                    type="button"
+                    onClick={() => setNearbyRequestedKey(key)}
+                    className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-teal-deep px-5 py-2.5 text-sm font-medium text-cream transition-colors hover:brightness-110"
+                    data-testid="button-find-nearby-fares"
+                  >
+                    <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                    Find nearby dates with fares
+                  </button>
+                </>
+              ) : (
+                <div className="mt-4 border-t border-border/70 pt-4 text-left" aria-busy={checkingNearby} data-testid="nearby-fares-results">
+                  <h3 className="font-display text-xl">Nearby dates with cached quotes</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">Indicative provider quotes only; prices and availability can change.</p>
+                  {checkingNearby && (
+                    <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status" data-testid="status-nearby-fares-loading">
+                      <LoaderCircle className="h-4 w-4 animate-spin text-teal-deep" aria-hidden="true" />
+                      Checking nearby dates…
+                    </p>
+                  )}
+                  {availableDates.length > 0 && (
+                    <ul className="mt-3 grid gap-2 sm:grid-cols-2" data-testid="list-nearby-fares">
+                      {availableDates.map((candidate) => (
+                        <li key={JSON.stringify(candidate.params)}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSaveError("");
+                              setRequested(JSON.stringify(candidate.params));
+                              setNearbyRequestedKey(null);
+                              setLocation(`/flights?${withMode(serializeSearch(candidate.search), "real")}`);
+                            }}
+                            className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-teal-deep/20 bg-background px-4 py-3 text-left transition-colors hover:border-teal-deep hover:bg-secondary"
+                            data-testid={`button-nearby-date-${candidate.params.depart}`}
+                          >
+                            <span>
+                              <span className="block font-medium">
+                                {fmtDate(candidate.params.depart)}
+                                {candidate.params.ret && ` – ${fmtDate(candidate.params.ret)}`}
+                              </span>
+                              <span className="mt-0.5 block text-xs text-muted-foreground">{candidate.offerCount} quote{candidate.offerCount === 1 ? "" : "s"}</span>
+                            </span>
+                            <span className="shrink-0 text-right">
+                              <span className="block text-xs text-muted-foreground">from</span>
+                              <span className="font-display text-xl">{fmtCurrency(candidate.lowest.price, candidate.lowest.currency)}</span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {!checkingNearby && availableDates.length === 0 && !nearbyHasErrors && (
+                    <p className="mt-4 text-sm text-muted-foreground" role="status">No cached quotes were found within three days of your chosen date. Try later or edit your search.</p>
+                  )}
+                  {!checkingNearby && nearbyHasErrors && (
+                    <div className="mt-4" role="status">
+                      <p className="text-sm text-muted-foreground">
+                        {availableDates.length > 0 ? "Some nearby dates could not be checked." : "We could not check nearby dates right now."}
+                      </p>
+                      <RetryButton
+                        retryAfter={0}
+                        onRetry={() => Promise.all(nearbyQueries.map((result) => result.refetch()))}
+                        testId="button-retry-nearby-fares"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : q.data ? (
         <>
