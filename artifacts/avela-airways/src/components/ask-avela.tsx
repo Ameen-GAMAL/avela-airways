@@ -59,8 +59,15 @@ function assistantFailureDetails(error: unknown) {
   const retryAfter = retryHeader ? Number(retryHeader) : 0;
   return {
     message,
-    retryAfter: Number.isFinite(retryAfter) ? Math.max(0, Math.min(60, retryAfter)) : 0,
+    retryAfter: Number.isFinite(retryAfter) ? Math.max(0, Math.min(86_400, retryAfter)) : 0,
   };
+}
+
+function formatRetryDelay(seconds: number) {
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return remainingSeconds ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
 }
 
 function SourceChips({ sources }: { sources: AssistantSource[] }) {
@@ -172,7 +179,7 @@ export function AskAvela() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || mutation.isPending) return;
+    if (!content || mutation.isPending || retryDelay > 0) return;
     if (likelyPassengerData(content)) {
       setPrivacyError("Remove contact details or booking references.");
       return;
@@ -358,7 +365,7 @@ export function AskAvela() {
               <div className="mt-4 rounded-xl border border-destructive/25 bg-destructive/5 p-3.5" role="alert" data-testid="status-assistant-error">
                 <p className="text-sm leading-relaxed text-foreground/85">{error}</p>
                 <button type="button" onClick={retry} disabled={mutation.isPending || retryDelay > 0} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-deep underline-offset-4 hover:underline disabled:opacity-50" data-testid="button-retry-assistant">
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> {retryDelay > 0 ? `Try again in ${retryDelay}s` : "Try again"}
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> {retryDelay > 0 ? `Try again in ${formatRetryDelay(retryDelay)}` : "Try again"}
                 </button>
               </div>
             )}
@@ -387,7 +394,7 @@ export function AskAvela() {
                   disabled={mutation.isPending}
                   data-testid="input-ask-avela"
                 />
-                <button type="submit" disabled={!draft.trim() || mutation.isPending} aria-label="Send message" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-apricot text-teal-ink transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0" data-testid="button-send-message">
+                <button type="submit" disabled={!draft.trim() || mutation.isPending || retryDelay > 0} aria-label="Send message" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-apricot text-teal-ink transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0" data-testid="button-send-message">
                   {mutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>

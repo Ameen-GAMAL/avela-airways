@@ -91,12 +91,20 @@ paths:
                 $ref: "#/components/schemas/AssistantError"
         "429":
           description: Request limit reached
+          headers:
+            Retry-After:
+              description: Seconds until the request limit allows another message
+              schema: { type: integer, minimum: 1 }
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AssistantError"
         "503":
           description: AI or a required data source is unavailable
+          headers:
+            Retry-After:
+              description: Seconds until an eligible free model may be retried
+              schema: { type: integer, minimum: 1 }
           content:
             application/json:
               schema:

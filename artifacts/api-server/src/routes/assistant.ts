@@ -9,6 +9,13 @@ import { knownAirport } from "../lib/travel-airports";
 import { realFares } from "../lib/travel-fares";
 import { destinationWeather } from "../lib/travel-weather";
 import { TravelError } from "../lib/travel-provider";
+import {
+  FreeModelCooldowns,
+  parseRetryAfterMs,
+  retryAfterMsOf,
+  runWithFreeModelFallback,
+  statusOf,
+} from "../lib/assistant-model-cooldowns";
 
 const router: IRouter = Router();
 
@@ -109,6 +116,7 @@ const preferredFreeModels = [
   "google/gemma-4-31b-it:free",
 ];
 let modelCache: { expiresAt: number; models: FreeModel[] } | undefined;
+const modelCooldowns = new FreeModelCooldowns();
 const requestTimes = new Map<string, number[]>();
 
 function isZeroPrice(value: string | undefined) {
@@ -163,8 +171,11 @@ async function callModel(
   if (!response.ok) {
     const error = new Error("OpenRouter model request failed") as Error & {
       status?: number;
+      retryAfterMs?: number;
     };
     error.status = response.status;
+    const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+    if (retryAfterMs !== undefined) error.retryAfterMs = retryAfterMs;
     throw error;
   }
 
@@ -318,10 +329,8 @@ async function runTool(call: ToolCall): Promise<ToolResult> {
 }
 
 function canTryAnotherModel(error: unknown) {
-  if (error instanceof Error && "status" in error) {
-    const status = (error as Error & { status?: number }).status;
-    return status === 404 || status === 408 || status === 429 || (status ?? 0) >= 500;
-  }
+  const status = statusOf(error);
+  if (status !== undefined) return status === 404 || status === 408 || status === 429 || status >= 500;
   return error instanceof Error;
 }
 
@@ -335,12 +344,11 @@ async function createReply(
   messages: ChatMessage[],
   apiKey: string,
 ): Promise<{ reply: string; sources: Source[]; fareOptions?: FareOption[] }> {
-  const candidates = (await getFreeToolModels()).slice(0, 5);
-  if (candidates.length === 0) throw new Error("No verified free model with tool support is available");
-
-  let lastError: unknown;
-  for (const model of candidates) {
-    try {
+  const candidates = await getFreeToolModels();
+  return runWithFreeModelFallback(
+    candidates,
+    modelCooldowns,
+    async (model) => {
       const thread: Array<Record<string, unknown>> = [
         { role: "system", content: systemPrompt },
         ...messages.map((message) => ({ role: message.role, content: message.content })),
@@ -382,12 +390,9 @@ async function createReply(
       const reply = safeReply(first.content);
       if (!reply) throw new Error("The free model returned an empty reply");
       return SendAssistantMessageResponse.parse({ reply, sources });
-    } catch (error) {
-      lastError = error;
-      if (!canTryAnotherModel(error)) throw error;
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error("All free models are unavailable");
+    },
+    canTryAnotherModel,
+  );
 }
 
 function withinRateLimit(ip: string) {
@@ -432,20 +437,26 @@ router.post("/assistant/chat", async (req, res): Promise<void> => {
     const result = await createReply(parsed.data.messages, apiKey);
     res.json(SendAssistantMessageResponse.parse(result));
   } catch (error) {
-    const status = error && typeof error === "object" && "status" in error
-      ? Number((error as { status?: unknown }).status)
-      : undefined;
-    modelCache = undefined;
+    const status = statusOf(error);
+    const retryAfterMs = retryAfterMsOf(error);
+    if (status === 404) modelCache = undefined;
     if (status === 401 || status === 403) {
       req.log.error({ upstreamStatus: status }, "OpenRouter rejected the configured key");
     } else {
-      req.log.warn({ upstreamStatus: status }, "All eligible free assistant models failed");
+      req.log.warn(
+        { upstreamStatus: status, retryAfterSeconds: retryAfterMs && Math.ceil(retryAfterMs / 1_000) },
+        "All eligible free assistant models failed",
+      );
     }
-    res.setHeader("Retry-After", "20");
+    if (retryAfterMs !== undefined) {
+      res.setHeader("Retry-After", String(Math.ceil(retryAfterMs / 1_000)));
+    }
     res.status(503).json({
       error: status === 401 || status === 403
         ? "The AI service rejected its saved connection. The site owner needs to check the OpenRouter setup."
-        : "Ask Avela’s free models are temporarily unavailable. Wait 20 seconds and try again. No paid model was used.",
+        : status === 429
+          ? "Ask Avela’s free models are rate-limited. Retry when the countdown ends. No paid model was used."
+          : "Ask Avela’s free models are temporarily unavailable. Try again later. No paid model was used.",
     });
   }
 });
