@@ -11,6 +11,7 @@ import { destinationWeather } from "../lib/travel-weather";
 import { TravelError } from "../lib/travel-provider";
 import { FaqReplyCache, matchStandaloneFaq, type FaqIntent } from "../lib/assistant-faq-cache";
 import {
+  FreeModelsCoolingDownError,
   FreeModelCooldowns,
   parseRetryAfterMs,
   retryAfterMsOf,
@@ -28,10 +29,12 @@ type Source = {
   url: string | null;
   retrievedAt: string | null;
 };
-type FreeModel = {
+type ModelCatalogEntry = {
   id: string;
   pricing?: { prompt?: string; completion?: string };
   supported_parameters?: string[];
+  context_length?: number;
+  top_provider?: { max_completion_tokens?: number };
 };
 type ToolCall = {
   id: string;
@@ -116,24 +119,71 @@ const preferredFreeModels = [
   "baidu/ernie-5.5-flash-preview:free",
   "google/gemma-4-31b-it:free",
 ];
-let modelCache: { expiresAt: number; models: FreeModel[] } | undefined;
+const PAID_FALLBACK_SPENDING_CAP_USD = 100;
+const PAID_FALLBACK_MAX_REQUEST_ESTIMATE_USD = 0.05;
+const MODEL_MAX_TOKENS = 1600;
+const PAID_FALLBACK_FAILURE_COOLDOWN_MS = 60_000;
+let modelCache: { expiresAt: number; models: ModelCatalogEntry[] } | undefined;
 const modelCooldowns = new FreeModelCooldowns();
 const requestTimes = new Map<string, number[]>();
 const faqReplyCache = new FaqReplyCache();
+let paidFallbackCooldownUntil = 0;
+
+class ModelUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ModelUnavailableError";
+  }
+}
+
+class PaidFallbackBudgetError extends Error {
+  constructor() {
+    super("The OpenRouter key's non-resetting $100 spending cap could not be verified.");
+    this.name = "PaidFallbackBudgetError";
+  }
+}
+
+class PaidFallbackCooldownError extends Error {
+  readonly status = 503;
+
+  constructor(readonly retryAfterMs: number) {
+    super("The paid assistant backup is cooling down after a failed request.");
+    this.name = "PaidFallbackCooldownError";
+  }
+}
+
+class PaidFallbackRequestError extends Error {
+  readonly status?: number;
+  readonly retryAfterMs?: number;
+
+  constructor(readonly upstreamError: unknown) {
+    super("The paid assistant backup failed.");
+    this.name = "PaidFallbackRequestError";
+    this.status = statusOf(upstreamError);
+    this.retryAfterMs = retryAfterMsOf(upstreamError);
+  }
+}
 
 function isZeroPrice(value: string | undefined) {
   return value !== undefined && Number.isFinite(Number(value)) && Number(value) === 0;
 }
 
-async function getFreeToolModels(): Promise<FreeModel[]> {
+async function getModelCatalog(): Promise<ModelCatalogEntry[]> {
   if (modelCache && modelCache.expiresAt > Date.now()) return modelCache.models;
 
   const response = await fetch("https://openrouter.ai/api/v1/models", {
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error("Model catalog unavailable");
-  const payload = (await response.json()) as { data?: FreeModel[] };
-  const available = (payload.data ?? []).filter(
+  const payload = (await response.json()) as { data?: ModelCatalogEntry[] };
+  if (!Array.isArray(payload.data)) throw new Error("Model catalog was invalid");
+  modelCache = { expiresAt: Date.now() + 60_000, models: payload.data };
+  return payload.data;
+}
+
+async function getFreeToolModels(): Promise<ModelCatalogEntry[]> {
+  const models = await getModelCatalog();
+  const available = models.filter(
     (model) =>
       model.id.endsWith(":free") &&
       isZeroPrice(model.pricing?.prompt) &&
@@ -146,30 +196,146 @@ async function getFreeToolModels(): Promise<FreeModel[]> {
       (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
       (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
   );
-  modelCache = { expiresAt: Date.now() + 60_000, models: available };
   return available;
 }
 
+function estimatedInputTokens(messages: Array<Record<string, unknown>>) {
+  const promptChars = JSON.stringify(messages).length + JSON.stringify(tools).length;
+  // Two tokens per character deliberately overestimates multilingual prompts.
+  return Math.ceil(promptChars * 2);
+}
+
+function estimatedPaidRequestCost(model: ModelCatalogEntry, messages: Array<Record<string, unknown>>) {
+  const promptPrice = Number(model.pricing?.prompt);
+  const completionPrice = Number(model.pricing?.completion);
+  if (!Number.isFinite(promptPrice) || !Number.isFinite(completionPrice)) return Infinity;
+  const estimate =
+    estimatedInputTokens(messages) * promptPrice +
+    MODEL_MAX_TOKENS * completionPrice;
+  // Keep a buffer for provider-side accounting and tokenization differences.
+  return estimate * 2;
+}
+
+async function getPaidFallbackModel(messages: Array<Record<string, unknown>>) {
+  const models = await getModelCatalog();
+  const promptTokens = estimatedInputTokens(messages);
+  const candidates = models
+    .filter((model) => {
+      const promptPrice = Number(model.pricing?.prompt);
+      const completionPrice = Number(model.pricing?.completion);
+      const maxCompletion = model.top_provider?.max_completion_tokens;
+      return (
+        !model.id.endsWith(":free") &&
+        !model.id.includes(":batch") &&
+        !model.id.startsWith("~") &&
+        Number.isFinite(promptPrice) &&
+        Number.isFinite(completionPrice) &&
+        promptPrice >= 0 &&
+        completionPrice > 0 &&
+        model.supported_parameters?.includes("tools") === true &&
+        typeof model.context_length === "number" &&
+        model.context_length >= promptTokens + MODEL_MAX_TOKENS &&
+        (maxCompletion === undefined || maxCompletion >= MODEL_MAX_TOKENS)
+      );
+    })
+    .map((model) => ({ model, estimatedCost: estimatedPaidRequestCost(model, messages) }))
+    .filter(({ estimatedCost }) => estimatedCost <= PAID_FALLBACK_MAX_REQUEST_ESTIMATE_USD)
+    .sort(
+      (a, b) =>
+        a.estimatedCost - b.estimatedCost ||
+        a.model.id.localeCompare(b.model.id),
+    );
+  return candidates[0];
+}
+
+async function verifyPaidFallbackBudget(apiKey: string, estimatedCost: number) {
+  if (
+    !Number.isFinite(estimatedCost) ||
+    estimatedCost <= 0 ||
+    estimatedCost > PAID_FALLBACK_MAX_REQUEST_ESTIMATE_USD
+  ) {
+    throw new PaidFallbackBudgetError();
+  }
+
+  let response: Response;
+  try {
+    response = await fetch("https://openrouter.ai/api/v1/key", {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    throw new PaidFallbackBudgetError();
+  }
+  if (!response.ok) throw new PaidFallbackBudgetError();
+
+  let payload: {
+    data?: {
+      limit?: number | null;
+      limit_remaining?: number | null;
+      limit_reset?: string | null;
+      usage?: number;
+      effective_budget?: { remaining_usd?: number | null } | null;
+    };
+  };
+  try {
+    payload = await response.json() as typeof payload;
+  } catch {
+    throw new PaidFallbackBudgetError();
+  }
+  const key = payload.data;
+  const limit = key?.limit;
+  const remaining = key?.limit_remaining;
+  const usage = key?.usage;
+  const noReset = key?.limit_reset === null || key?.limit_reset === "never";
+  const effectiveRemaining = key?.effective_budget?.remaining_usd;
+  if (
+    !key ||
+    typeof limit !== "number" ||
+    !Number.isFinite(limit) ||
+    limit <= 0 ||
+    limit > PAID_FALLBACK_SPENDING_CAP_USD ||
+    !noReset ||
+    typeof remaining !== "number" ||
+    !Number.isFinite(remaining) ||
+    typeof usage !== "number" ||
+    !Number.isFinite(usage) ||
+    usage < 0 ||
+    remaining < estimatedCost ||
+    usage + estimatedCost > PAID_FALLBACK_SPENDING_CAP_USD ||
+    (effectiveRemaining !== undefined &&
+      (typeof effectiveRemaining !== "number" ||
+        !Number.isFinite(effectiveRemaining) ||
+        effectiveRemaining < estimatedCost))
+  ) {
+    throw new PaidFallbackBudgetError();
+  }
+}
+
 async function callModel(
-  model: FreeModel,
+  model: ModelCatalogEntry,
   messages: Array<Record<string, unknown>>,
   apiKey: string,
   includeTools = true,
 ) {
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: model.id,
-      messages,
-      ...(includeTools ? { tools } : {}),
-      max_tokens: 1600,
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
+  let response: Response;
+  try {
+    response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: model.id,
+        messages,
+        ...(includeTools ? { tools } : {}),
+        max_tokens: MODEL_MAX_TOKENS,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new ModelUnavailableError("OpenRouter did not respond to the model request");
+  }
 
   if (!response.ok) {
     const error = new Error("OpenRouter model request failed") as Error & {
@@ -182,11 +348,14 @@ async function callModel(
     throw error;
   }
 
-  const payload = (await response.json()) as {
-    choices?: Array<{ message?: ModelMessage }>;
-  };
+  let payload: { choices?: Array<{ message?: ModelMessage }> };
+  try {
+    payload = await response.json() as typeof payload;
+  } catch {
+    throw new ModelUnavailableError("OpenRouter returned an invalid model response");
+  }
   const message = payload.choices?.[0]?.message;
-  if (!message) throw new Error("OpenRouter returned an empty response");
+  if (!message) throw new ModelUnavailableError("OpenRouter returned an empty response");
   return message;
 }
 
@@ -337,10 +506,96 @@ function canTryAnotherModel(error: unknown) {
   return error instanceof Error;
 }
 
+function shouldUsePaidFallback(error: unknown) {
+  if (error instanceof FreeModelsCoolingDownError || error instanceof ModelUnavailableError) return true;
+  const status = statusOf(error);
+  if (status !== undefined) return status === 408 || status === 429 || status >= 500;
+  return error instanceof Error && error.message === "No eligible free assistant model is available";
+}
+
 function safeReply(value: unknown) {
   if (typeof value !== "string") return "";
   const reply = value.trim();
   return reply.length > 5600 ? `${reply.slice(0, 5599).trimEnd()}…` : reply;
+}
+
+type ModelCaller = (
+  model: ModelCatalogEntry,
+  messages: Array<Record<string, unknown>>,
+  apiKey: string,
+  includeTools?: boolean,
+) => Promise<ModelMessage>;
+
+async function replyWithModel(
+  model: ModelCatalogEntry,
+  messages: ChatMessage[],
+  apiKey: string,
+  faqIntent?: FaqIntent,
+  call: ModelCaller = callModel,
+): Promise<{ reply: string; sources: Source[]; fareOptions?: FareOption[] }> {
+  if (faqIntent) {
+    const language = faqIntent.language === "ar" ? "Arabic" : "English";
+    const faqPrompt = `You are Ask Avela, the travel assistant for a fictional airline demo. Answer this one standalone website FAQ in ${language}, using only the verified facts below. Do not use outside knowledge, make up policies, or provide live fares or weather. Be warm and concise, in at most three sentences. If the facts do not answer the question, say so plainly.
+
+Verified facts: ${faqIntent.facts}`;
+    const message = await call(
+      model,
+      [
+        { role: "system", content: faqPrompt },
+        { role: "user", content: faqIntent.question },
+      ],
+      apiKey,
+      false,
+    );
+    if (message.tool_calls?.length) {
+      throw new Error("FAQ response unexpectedly requested a travel-data tool");
+    }
+    const reply = safeReply(message.content);
+    if (!reply) throw new ModelUnavailableError("The model returned an empty FAQ reply");
+    return SendAssistantMessageResponse.parse({ reply, sources: [] });
+  }
+
+  const thread: Array<Record<string, unknown>> = [
+    { role: "system", content: systemPrompt },
+    ...messages.map((message) => ({ role: message.role, content: message.content })),
+  ];
+  const first = await call(model, thread, apiKey);
+  const toolCalls = Array.isArray(first.tool_calls) ? first.tool_calls.slice(0, 3) : [];
+  const sources: Source[] = [];
+  const fareOptions: FareOption[] = [];
+
+  if (toolCalls.length > 0) {
+    thread.push({
+      role: "assistant",
+      content: first.content ?? null,
+      tool_calls: toolCalls,
+    });
+    for (const toolCall of toolCalls) {
+      const result = await runTool(toolCall);
+      if (result.fareOptions) fareOptions.push(...result.fareOptions);
+      if (result.source && !sources.some((source) => source.kind === result.source?.kind)) {
+        sources.push(result.source);
+      }
+      thread.push({
+        role: "tool",
+        tool_call_id: toolCall.id,
+        name: toolCall.function.name,
+        content: result.content,
+      });
+    }
+    const finalMessage = await call(model, thread, apiKey);
+    const reply = safeReply(finalMessage.content);
+    if (!reply) throw new ModelUnavailableError("The model returned an empty reply");
+    return SendAssistantMessageResponse.parse({
+      reply,
+      sources,
+      ...(fareOptions.length ? { fareOptions } : {}),
+    });
+  }
+
+  const reply = safeReply(first.content);
+  if (!reply) throw new ModelUnavailableError("The model returned an empty reply");
+  return SendAssistantMessageResponse.parse({ reply, sources });
 }
 
 async function createReply(
@@ -348,88 +603,64 @@ async function createReply(
   apiKey: string,
   faqIntent?: FaqIntent,
 ): Promise<{ reply: string; sources: Source[]; fareOptions?: FareOption[] }> {
+  const runFreeModels = async () => {
+    const candidates = await getFreeToolModels();
+    return runWithFreeModelFallback(
+      candidates,
+      modelCooldowns,
+      (model) => replyWithModel(model, messages, apiKey, faqIntent),
+      canTryAnotherModel,
+    );
+  };
+
+  const runPaidFallback = async (freeError: unknown) => {
+    if (!shouldUsePaidFallback(freeError)) throw freeError;
+    if (paidFallbackCooldownUntil > Date.now()) {
+      throw new PaidFallbackCooldownError(paidFallbackCooldownUntil - Date.now());
+    }
+
+    const modelMessages: Array<Record<string, unknown>> = [
+      { role: "system", content: systemPrompt },
+      ...messages.map((message) => ({ role: message.role, content: message.content })),
+    ];
+    const selected = await getPaidFallbackModel(modelMessages);
+    if (!selected) throw freeError;
+
+    const paidCaller: ModelCaller = async (paidModel, requestMessages, key, includeTools = true) => {
+      const estimate = estimatedPaidRequestCost(paidModel, requestMessages);
+      await verifyPaidFallbackBudget(key, estimate);
+      return callModel(paidModel, requestMessages, key, includeTools);
+    };
+
+    try {
+      const result = await replyWithModel(selected.model, messages, apiKey, faqIntent, paidCaller);
+      paidFallbackCooldownUntil = 0;
+      return result;
+    } catch (error) {
+      if (error instanceof PaidFallbackBudgetError) throw error;
+      paidFallbackCooldownUntil =
+        Date.now() + Math.max(PAID_FALLBACK_FAILURE_COOLDOWN_MS, retryAfterMsOf(error) ?? 0);
+      throw new PaidFallbackRequestError(error);
+    }
+  };
+
   if (faqIntent) {
     const reply = await faqReplyCache.getOrLoad(faqIntent, async () => {
-      const candidates = await getFreeToolModels();
-      return runWithFreeModelFallback(
-        candidates,
-        modelCooldowns,
-        async (model) => {
-          const language = faqIntent.language === "ar" ? "Arabic" : "English";
-          const faqPrompt = `You are Ask Avela, the travel assistant for a fictional airline demo. Answer this one standalone website FAQ in ${language}, using only the verified facts below. Do not use outside knowledge, make up policies, or provide live fares or weather. Be warm and concise, in at most three sentences. If the facts do not answer the question, say so plainly.
-
-Verified facts: ${faqIntent.facts}`;
-          const message = await callModel(
-            model,
-            [
-              { role: "system", content: faqPrompt },
-              { role: "user", content: faqIntent.question },
-            ],
-            apiKey,
-            false,
-          );
-          if (message.tool_calls?.length) {
-            throw new Error("FAQ response unexpectedly requested a travel-data tool");
-          }
-          const answer = safeReply(message.content);
-          if (!answer) throw new Error("The free model returned an empty FAQ reply");
-          return answer;
-        },
-        canTryAnotherModel,
-      );
+      try {
+        const result = await runFreeModels();
+        return result.reply;
+      } catch (error) {
+        return (await runPaidFallback(error)).reply;
+      }
     });
     return SendAssistantMessageResponse.parse({ reply, sources: [] });
   }
 
-  const candidates = await getFreeToolModels();
-  return runWithFreeModelFallback(
-    candidates,
-    modelCooldowns,
-    async (model) => {
-      const thread: Array<Record<string, unknown>> = [
-        { role: "system", content: systemPrompt },
-        ...messages.map((message) => ({ role: message.role, content: message.content })),
-      ];
-      const first = await callModel(model, thread, apiKey);
-      const toolCalls = Array.isArray(first.tool_calls) ? first.tool_calls.slice(0, 3) : [];
-      const sources: Source[] = [];
-      const fareOptions: FareOption[] = [];
-
-      if (toolCalls.length > 0) {
-        thread.push({
-          role: "assistant",
-          content: first.content ?? null,
-          tool_calls: toolCalls,
-        });
-        for (const call of toolCalls) {
-          const result = await runTool(call);
-          if (result.fareOptions) fareOptions.push(...result.fareOptions);
-          if (result.source && !sources.some((source) => source.kind === result.source?.kind)) {
-            sources.push(result.source);
-          }
-          thread.push({
-            role: "tool",
-            tool_call_id: call.id,
-            name: call.function.name,
-            content: result.content,
-          });
-        }
-        const finalMessage = await callModel(model, thread, apiKey);
-        const reply = safeReply(finalMessage.content);
-        if (!reply) throw new Error("The free model returned an empty reply");
-        return SendAssistantMessageResponse.parse({
-          reply,
-          sources,
-          ...(fareOptions.length ? { fareOptions } : {}),
-        });
-      }
-
-      const reply = safeReply(first.content);
-      if (!reply) throw new Error("The free model returned an empty reply");
-      return SendAssistantMessageResponse.parse({ reply, sources });
-    },
-    canTryAnotherModel,
-  );
+  try {
+    return await runFreeModels();
+  } catch (error) {
+    return runPaidFallback(error);
+  }
 }
 
 function withinRateLimit(ip: string) {
@@ -485,6 +716,33 @@ router.post("/assistant/chat", async (req, res): Promise<void> => {
     const status = statusOf(error);
     const retryAfterMs = retryAfterMsOf(error);
     if (status === 404) modelCache = undefined;
+    if (error instanceof PaidFallbackBudgetError) {
+      req.log.warn("Paid assistant fallback blocked because the $100 non-resetting key limit was not verified");
+      res.status(503).json({
+        error: "Ask Avela’s free models are unavailable. The paid backup was not used because the OpenRouter key’s non-resetting $100 spending cap or remaining budget could not be verified.",
+      });
+      return;
+    }
+    if (error instanceof PaidFallbackCooldownError) {
+      res.setHeader("Retry-After", String(Math.ceil(error.retryAfterMs / 1_000)));
+      res.status(503).json({
+        error: "Ask Avela’s free models are unavailable, and the paid backup is temporarily paused. No new paid request was made.",
+      });
+      return;
+    }
+    if (error instanceof PaidFallbackRequestError) {
+      req.log.warn(
+        { upstreamStatus: status, retryAfterSeconds: retryAfterMs && Math.ceil(retryAfterMs / 1_000) },
+        "Paid assistant fallback failed",
+      );
+      if (retryAfterMs !== undefined) {
+        res.setHeader("Retry-After", String(Math.ceil(retryAfterMs / 1_000)));
+      }
+      res.status(503).json({
+        error: "Ask Avela’s free models were unavailable, and the paid backup did not respond. Please try again later.",
+      });
+      return;
+    }
     if (status === 401 || status === 403) {
       req.log.error({ upstreamStatus: status }, "OpenRouter rejected the configured key");
     } else {

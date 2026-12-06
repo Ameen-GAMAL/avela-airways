@@ -2,3 +2,4 @@
 - [Free API constraint](free-api-constraint.md) — External APIs for Avela Airways must be free; disclose quota and licensing restrictions.
 - [AI travel data flow](ai-travel-data-flow.md) — The server fetches and validates travel API results, then passes them to the model for explanation.
 - [FAQ response caching](faq-response-caching.md) — Use a deterministic allowlist of FAQ intents; map known paraphrases to canonical IDs without a second model call.
+- [OpenRouter paid fallback](openrouter-paid-fallback.md) — Never spend on cached FAQ hits; use paid models only after free failures and keep total spend under $100.

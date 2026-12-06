@@ -297,11 +297,11 @@ test("connects real fare offers to browser-only virtual reservations", async () 
   const booking = await readFile(new URL("../../../avela-airways/src/pages/booking.tsx", import.meta.url), "utf8");
 
   assert.match(component, /href=\{o\.url\} target="_blank" rel="noopener noreferrer nofollow"/);
-  assert.match(component, /Continue virtually/);
+  assert.match(component, /Save as virtual reservation/);
   assert.match(component, /saveFareDraft\(offer\)/);
   assert.match(component, /setLocation\("\/booking"\)/);
   assert.match(storage, /export function saveFareDraft\(fareOffer: RealFare\)/);
   assert.match(storage, /source: "real-fare"/);
-  assert.match(booking, /This records a virtual reservation in this browser only/);
+  assert.match(booking, /Saving records this virtual reservation in this browser only/);
   assert.match(booking, /source: isVirtualFare \? "real-fare" : "demo"/);
 });
