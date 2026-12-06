@@ -9,6 +9,7 @@ import { knownAirport } from "../lib/travel-airports";
 import { realFares } from "../lib/travel-fares";
 import { destinationWeather } from "../lib/travel-weather";
 import { TravelError } from "../lib/travel-provider";
+import { FaqReplyCache, matchStandaloneFaq, type FaqIntent } from "../lib/assistant-faq-cache";
 import {
   FreeModelCooldowns,
   parseRetryAfterMs,
@@ -118,6 +119,7 @@ const preferredFreeModels = [
 let modelCache: { expiresAt: number; models: FreeModel[] } | undefined;
 const modelCooldowns = new FreeModelCooldowns();
 const requestTimes = new Map<string, number[]>();
+const faqReplyCache = new FaqReplyCache();
 
 function isZeroPrice(value: string | undefined) {
   return value !== undefined && Number.isFinite(Number(value)) && Number(value) === 0;
@@ -152,6 +154,7 @@ async function callModel(
   model: FreeModel,
   messages: Array<Record<string, unknown>>,
   apiKey: string,
+  includeTools = true,
 ) {
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -162,7 +165,7 @@ async function callModel(
     body: JSON.stringify({
       model: model.id,
       messages,
-      tools,
+      ...(includeTools ? { tools } : {}),
       max_tokens: 1600,
     }),
     signal: AbortSignal.timeout(20_000),
@@ -343,7 +346,41 @@ function safeReply(value: unknown) {
 async function createReply(
   messages: ChatMessage[],
   apiKey: string,
+  faqIntent?: FaqIntent,
 ): Promise<{ reply: string; sources: Source[]; fareOptions?: FareOption[] }> {
+  if (faqIntent) {
+    const reply = await faqReplyCache.getOrLoad(faqIntent, async () => {
+      const candidates = await getFreeToolModels();
+      return runWithFreeModelFallback(
+        candidates,
+        modelCooldowns,
+        async (model) => {
+          const language = faqIntent.language === "ar" ? "Arabic" : "English";
+          const faqPrompt = `You are Ask Avela, the travel assistant for a fictional airline demo. Answer this one standalone website FAQ in ${language}, using only the verified facts below. Do not use outside knowledge, make up policies, or provide live fares or weather. Be warm and concise, in at most three sentences. If the facts do not answer the question, say so plainly.
+
+Verified facts: ${faqIntent.facts}`;
+          const message = await callModel(
+            model,
+            [
+              { role: "system", content: faqPrompt },
+              { role: "user", content: faqIntent.question },
+            ],
+            apiKey,
+            false,
+          );
+          if (message.tool_calls?.length) {
+            throw new Error("FAQ response unexpectedly requested a travel-data tool");
+          }
+          const answer = safeReply(message.content);
+          if (!answer) throw new Error("The free model returned an empty FAQ reply");
+          return answer;
+        },
+        canTryAnotherModel,
+      );
+    });
+    return SendAssistantMessageResponse.parse({ reply, sources: [] });
+  }
+
   const candidates = await getFreeToolModels();
   return runWithFreeModelFallback(
     candidates,
@@ -427,14 +464,22 @@ router.post("/assistant/chat", async (req, res): Promise<void> => {
     res.status(429).json({ error: "Too many messages at once. Please wait a minute and try again." });
     return;
   }
+  const latestMessage = parsed.data.messages[parsed.data.messages.length - 1];
+  const faqIntent =
+    parsed.data.messages.length === 1 && latestMessage.role === "user"
+      ? matchStandaloneFaq(latestMessage.content)
+      : undefined;
+  const cachedFaqReply = faqIntent ? faqReplyCache.get(faqIntent) : undefined;
   const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
+  if (!apiKey && cachedFaqReply === undefined) {
     res.status(503).json({ error: "The travel assistant is not configured yet." });
     return;
   }
 
   try {
-    const result = await createReply(parsed.data.messages, apiKey);
+    const result = cachedFaqReply === undefined
+      ? await createReply(parsed.data.messages, apiKey!, faqIntent)
+      : SendAssistantMessageResponse.parse({ reply: cachedFaqReply, sources: [] });
     res.json(SendAssistantMessageResponse.parse(result));
   } catch (error) {
     const status = statusOf(error);
