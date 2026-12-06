@@ -32,7 +32,7 @@ export default function Destinations() {
       </section>
       <div className="mt-10 grid gap-5 md:grid-cols-2">
         {DESTINATIONS.map((d, i) => (
-          <DestinationCard key={d.code} code={d.code} from={from} idx={i} tall={i === 0} />
+          <DestinationCard key={d.code} code={d.code} from={from} idx={i} tall={i === 0} eager />
         ))}
         <div className="rounded-[1.75rem] border border-border bg-card p-7">
           <h2 className="font-display text-3xl">Also on the map</h2>

@@ -2,14 +2,13 @@ import { Link } from "wouter";
 import { ArrowUpRight, ShieldCheck, Undo2, Receipt, Smartphone } from "lucide-react";
 import { SearchForm } from "@/components/search-form";
 import { usePageMeta } from "@/lib/meta";
-import { CABINS, DESTINATIONS, addDays, airportBy, cheapestFrom, defaultSearch, fmtMoney, img, serializeSearch, todayYmd, type Cabin } from "@/lib/data";
+import { CABINS, DESTINATIONS, addDays, airportBy, defaultSearch, img, serializeSearch, todayYmd, type Cabin } from "@/lib/data";
 
-export function DestinationCard({ code, from = "LHR", tall = false, idx = 0 }: { code: string; from?: string; tall?: boolean; idx?: number }) {
+export function DestinationCard({ code, from = "LHR", tall = false, idx = 0, eager = false }: { code: string; from?: string; tall?: boolean; idx?: number; eager?: boolean }) {
   const d = DESTINATIONS.find((x) => x.code === code)!;
   const a = airportBy(code)!;
   const origin = from === code ? "LIS" === code ? "LHR" : "LIS" : from;
   const depart = addDays(todayYmd(), 21);
-  const price = cheapestFrom(origin, code, depart);
   const qs = serializeSearch({ ...defaultSearch(), from: origin, to: code, depart, ret: addDays(depart, 7) });
   return (
     <Link
@@ -18,7 +17,7 @@ export function DestinationCard({ code, from = "LHR", tall = false, idx = 0 }: {
       style={{ animationDelay: `${idx * 80}ms` }}
       data-testid={`card-destination-${code}`}
     >
-      {d.img && <img src={img(d.img)} alt={`${a.city}, ${a.country}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.06]" />}
+      {d.img && <img src={img(d.img)} alt="" loading={eager ? "eager" : "lazy"} onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.06]" />}
       <div className="absolute inset-0 bg-gradient-to-t from-teal-ink/90 via-teal-ink/25 to-transparent" />
       <div className="absolute top-4 left-4 rounded-full bg-cream/90 text-teal-ink text-xs px-3 py-1">{d.mood}</div>
       <div className="absolute inset-x-0 bottom-0 p-6 text-cream">
@@ -33,7 +32,7 @@ export function DestinationCard({ code, from = "LHR", tall = false, idx = 0 }: {
         </div>
         <div className="mt-4 flex gap-4 text-sm text-cream/70 border-t border-cream/15 pt-3">
           <span>From {airportBy(origin)?.city}</span>
-          {price && <span>from <strong className="text-cream">{fmtMoney(price)}</strong> one way</span>}
+          <span className="text-cream underline underline-offset-4">Check real fares</span>
         </div>
       </div>
     </Link>
