@@ -47,11 +47,11 @@ function Stepper({ label, value, min, max, onChange, hint }: { label: string; va
         <div className="text-xs text-muted-foreground">{hint}</div>
       </div>
       <div className="flex items-center gap-2" role="group" aria-label={label}>
-        <button type="button" className="h-8 w-8 grid place-items-center rounded-full border border-input disabled:opacity-35 hover:bg-secondary" onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`Fewer ${label.toLowerCase()}`} data-testid={`button-minus-${label.toLowerCase()}`}>
+        <button type="button" className="h-11 w-11 grid place-items-center rounded-full border border-input disabled:opacity-35 hover:bg-secondary" onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`Fewer ${label.toLowerCase()}`} data-testid={`button-minus-${label.toLowerCase()}`}>
           <Minus className="h-4 w-4" />
         </button>
         <output className="w-5 text-center font-mono" aria-live="polite" aria-label={`${value} ${label.toLowerCase()}`}>{value}</output>
-        <button type="button" className="h-8 w-8 grid place-items-center rounded-full border border-input disabled:opacity-35 hover:bg-secondary" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`More ${label.toLowerCase()}`} data-testid={`button-plus-${label.toLowerCase()}`}>
+        <button type="button" className="h-11 w-11 grid place-items-center rounded-full border border-input disabled:opacity-35 hover:bg-secondary" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`More ${label.toLowerCase()}`} data-testid={`button-plus-${label.toLowerCase()}`}>
           <Plus className="h-4 w-4" />
         </button>
       </div>
@@ -107,14 +107,14 @@ export function SearchForm({ initial, compact = false, onSubmitted, mode = "real
             aria-checked={p.trip === t}
             onClick={() => set("trip", t)}
             data-testid={`radio-trip-${t}`}
-            className={`px-4 py-1.5 rounded-full text-sm border transition-all ${p.trip === t ? "bg-teal-deep text-cream border-teal-deep" : "border-input hover:bg-secondary"}`}
+            className={`min-h-11 px-4 py-1.5 rounded-full text-sm border transition-all ${p.trip === t ? "bg-teal-deep text-cream border-teal-deep" : "border-input hover:bg-secondary"}`}
           >
             {t === "return" ? "Return" : "One way"}
           </button>
         ))}
         <div className="ml-auto">
           <label htmlFor={id("cabin")} className="sr-only">Cabin</label>
-          <select id={id("cabin")} value={p.cabin} onChange={(e) => set("cabin", e.target.value as Cabin)} className="rounded-full border border-input bg-card px-3 py-1.5 text-sm cursor-pointer" data-testid="select-cabin">
+          <select id={id("cabin")} value={p.cabin} onChange={(e) => set("cabin", e.target.value as Cabin)} className="min-h-11 rounded-full border border-input bg-card px-3 py-1.5 text-sm cursor-pointer" data-testid="select-cabin">
             {(Object.keys(CABINS) as Cabin[]).map((c) => (
               <option key={c} value={c}>{CABINS[c].label}</option>
             ))}
@@ -133,7 +133,7 @@ export function SearchForm({ initial, compact = false, onSubmitted, mode = "real
         <button
           type="button"
           onClick={() => setP((x) => ({ ...x, from: x.to, to: x.from }))}
-          className="justify-self-center lg:mt-3 h-10 w-10 grid place-items-center rounded-full border border-input bg-card hover:bg-apricot hover:border-apricot transition-colors hover:rotate-180 duration-300"
+          className="justify-self-center lg:mt-3 h-11 w-11 grid place-items-center rounded-full border border-input bg-card hover:bg-apricot hover:border-apricot transition-colors hover:rotate-180 duration-300"
           aria-label="Swap origin and destination"
           data-testid="button-swap"
         >
@@ -156,7 +156,7 @@ export function SearchForm({ initial, compact = false, onSubmitted, mode = "real
         ) : (
           <div className="rounded-2xl border border-dashed border-input/70 px-4 py-3 text-sm text-muted-foreground">
             One way.{" "}
-            <button type="button" className="underline underline-offset-2 text-foreground" onClick={() => set("trip", "return")}>Add return</button>
+            <button type="button" className="inline-flex min-h-11 items-center underline underline-offset-2 text-foreground" onClick={() => set("trip", "return")}>Add return</button>
           </div>
         )}
         <div className="relative">
@@ -180,7 +180,7 @@ export function SearchForm({ initial, compact = false, onSubmitted, mode = "real
               <Stepper label="Adults" hint="Age 12 and over" value={p.adults} min={1} max={9 - p.children} onChange={(n) => set("adults", n)} />
               <Stepper label="Children" hint="Age 2 to 11" value={p.children} min={0} max={9 - p.adults} onChange={(n) => set("children", n)} />
               <p className="text-xs text-muted-foreground mt-2">Up to 9 travellers per booking.</p>
-              <button type="button" className="mt-3 w-full rounded-full bg-secondary py-2 text-sm font-medium hover:bg-sand" onClick={() => setShowPax(false)}>Done</button>
+              <button type="button" className="mt-3 min-h-11 w-full rounded-full bg-secondary py-2 text-sm font-medium hover:bg-sand" onClick={() => setShowPax(false)}>Done</button>
             </div>
           )}
         </div>

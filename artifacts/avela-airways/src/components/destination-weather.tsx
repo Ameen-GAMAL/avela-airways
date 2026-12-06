@@ -24,7 +24,7 @@ export function DestinationWeather({ airport, travelDates = [] }: { airport: str
         </div>
         <div role="radiogroup" aria-label="Temperature units" className="flex rounded-full border border-input p-0.5 text-sm">
           {(["celsius", "fahrenheit"] as const).map((u) => (
-            <button key={u} role="radio" aria-checked={units === u} onClick={() => setUnits(u)} className={`px-3 py-1 rounded-full ${units === u ? "bg-teal-deep text-cream" : "hover:bg-secondary"}`} data-testid={`button-units-${u}`}>
+            <button key={u} role="radio" aria-checked={units === u} onClick={() => setUnits(u)} className={`min-h-11 min-w-11 px-3 py-1 rounded-full ${units === u ? "bg-teal-deep text-cream" : "hover:bg-secondary"}`} data-testid={`button-units-${u}`}>
               {u === "celsius" ? "°C" : "°F"}
             </button>
           ))}

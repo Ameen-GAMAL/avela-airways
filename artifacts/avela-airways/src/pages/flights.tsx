@@ -136,7 +136,7 @@ export default function Flights() {
               {p.trip === "return" && ` to ${fmtDate(p.ret)}`} · {pax} traveller{pax > 1 ? "s" : ""} · {CABINS[p.cabin].label}
             </div>
           </div>
-          <button onClick={() => setEditing((e) => !e)} aria-expanded={editing} className="rounded-full border border-cream/30 px-4 py-2 text-sm flex items-center gap-2 hover:bg-cream/10" data-testid="button-edit-search">
+          <button onClick={() => setEditing((e) => !e)} aria-expanded={editing} className="min-h-11 rounded-full border border-cream/30 px-4 py-2 text-sm flex items-center gap-2 hover:bg-cream/10" data-testid="button-edit-search">
             <Pencil className="h-4 w-4" /> {editing ? "Close" : "Edit search"}
           </button>
         </div>
@@ -150,7 +150,7 @@ export default function Flights() {
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="Results mode" className="inline-flex rounded-full border border-input bg-card p-1 text-sm">
           {(["real", "demo"] as const).map((m) => (
-            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setLocation(`/flights?${withMode(serializeSearch(p), m)}`)} className={`px-4 py-2 rounded-full transition-colors ${mode === m ? "bg-teal-deep text-cream" : "hover:bg-secondary"}`} data-testid={`tab-mode-${m}`}>
+            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setLocation(`/flights?${withMode(serializeSearch(p), m)}`)} className={`min-h-11 px-4 py-2 rounded-full transition-colors ${mode === m ? "bg-teal-deep text-cream" : "hover:bg-secondary"}`} data-testid={`tab-mode-${m}`}>
               {m === "real" ? "Real fares" : "Avela demo"}
             </button>
           ))}
@@ -260,14 +260,14 @@ export default function Flights() {
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
-                <label className="flex items-center gap-2 cursor-pointer rounded-full border border-input px-3.5 py-2 bg-card has-[:checked]:border-teal-deep has-[:checked]:bg-secondary">
+                <label className="flex min-h-11 items-center gap-2 cursor-pointer rounded-full border border-input px-3.5 py-2 bg-card has-[:checked]:border-teal-deep has-[:checked]:bg-secondary">
                   <input type="checkbox" checked={nonstop} onChange={(e) => setNonstop(e.target.checked)} className="accent-[hsl(186_64%_21%)] h-4 w-4" data-testid="checkbox-nonstop" />
                   Nonstop only
                 </label>
                 <div className="flex items-center gap-2 ml-auto">
                   <label htmlFor="sort">Sort by</label>
                   <div className="relative">
-                    <select id="sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="appearance-none rounded-full border border-input bg-card pl-3.5 pr-8 py-2 cursor-pointer" data-testid="select-sort">
+                    <select id="sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="min-h-11 appearance-none rounded-full border border-input bg-card pl-3.5 pr-8 py-2 cursor-pointer" data-testid="select-sort">
                       <option value="price">Lowest price</option>
                       <option value="depart">Earliest departure</option>
                       <option value="duration">Shortest journey</option>
@@ -359,7 +359,7 @@ function FlightCard({ f, idx, cabin, cheapest, blocked, onChoose, selected }: { 
             disabled={blocked}
             aria-expanded={open}
             aria-controls={`fares-${f.id}`}
-            className="rounded-full border border-teal-deep px-4 py-2 text-sm font-medium flex items-center gap-1.5 hover:bg-teal-deep hover:text-cream transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            className="min-h-11 rounded-full border border-teal-deep px-4 py-2 text-sm font-medium flex items-center gap-1.5 hover:bg-teal-deep hover:text-cream transition-colors disabled:opacity-50 disabled:pointer-events-none"
             data-testid={`button-fares-${f.id}`}
           >
             {blocked ? "Too soon after arrival" : open ? "Hide fares" : "See fares"}

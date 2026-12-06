@@ -179,7 +179,7 @@ export default function Booking() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-10">
-      <button onClick={() => (step === "review" ? setStep("pax") : history.back())} className="text-sm flex items-center gap-1.5 hover:text-apricot" data-testid="button-back">
+      <button onClick={() => (step === "review" ? setStep("pax") : history.back())} className="min-h-11 text-sm flex items-center gap-1.5 hover:text-apricot" data-testid="button-back">
         <ArrowLeft className="h-4 w-4" /> {step === "review" ? "Edit travellers" : "Back to flights"}
       </button>
       <ol className="mt-5 flex gap-2 text-sm" aria-label="Booking progress">
@@ -193,7 +193,7 @@ export default function Booking() {
           <form onSubmit={toReview} noValidate aria-labelledby="pax-h">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h1 id="pax-h" className="font-display text-4xl">Who's travelling?</h1>
-              <button type="button" onClick={fillSample} className="rounded-full border border-teal-deep px-4 py-2 text-sm flex items-center gap-2 hover:bg-teal-deep hover:text-cream transition-colors" data-testid="button-fill-sample">
+              <button type="button" onClick={fillSample} className="min-h-11 rounded-full border border-teal-deep px-4 py-2 text-sm flex items-center gap-2 hover:bg-teal-deep hover:text-cream transition-colors" data-testid="button-fill-sample">
                 <Sparkles className="h-4 w-4" /> Fill sample details
               </button>
             </div>
@@ -272,7 +272,7 @@ export default function Booking() {
             <div className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6">
               <div className="flex justify-between items-center">
                 <h2 className="font-display text-2xl">Travellers</h2>
-                <button onClick={() => setStep("pax")} className="text-sm underline underline-offset-4" data-testid="button-edit-pax">Edit</button>
+                <button onClick={() => setStep("pax")} className="min-h-11 min-w-11 text-sm underline underline-offset-4" data-testid="button-edit-pax">Edit</button>
               </div>
               <ul className="mt-3 divide-y divide-border">
                 {pax.map((p, i) => (

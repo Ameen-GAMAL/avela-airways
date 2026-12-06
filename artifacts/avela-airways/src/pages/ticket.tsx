@@ -38,20 +38,20 @@ function Pass({ b, p, pi, seg, si }: { b: Booking; p: Passenger; pi: number; seg
   const zone = b.cabin === "business" ? "1" : b.cabin === "premium" ? "2" : String(3 + (seedInt(seat, 2)));
   const code = `${b.reference}${f.from}${f.to}${seat}`;
   return (
-    <article className="print-break relative rounded-[1.75rem] overflow-hidden bg-card border border-border shadow-xl shadow-teal-deep/10 grid md:grid-cols-[1fr_15rem] rise" aria-label={`Boarding pass for ${p.first} ${p.last}, ${airportBy(f.from)?.city} to ${airportBy(f.to)?.city}`} data-testid={`ticket-${pi}-${si}`}>
+    <article className="print-break relative min-w-0 rounded-[1.75rem] overflow-hidden bg-card border border-border shadow-xl shadow-teal-deep/10 grid md:grid-cols-[minmax(0,1fr)_15rem] rise" aria-label={`Boarding pass for ${p.first} ${p.last}, ${airportBy(f.from)?.city} to ${airportBy(f.to)?.city}`} data-testid={`ticket-${pi}-${si}`}>
       {void_ && (
         <div className="absolute inset-0 z-10 grid place-items-center pointer-events-none">
           <span className="border-4 border-destructive text-destructive font-display text-5xl md:text-7xl px-6 py-2 rounded-xl rotate-[-12deg] bg-card/70">VOID</span>
         </div>
       )}
-      <div className="p-6 sm:p-7">
+      <div className="min-w-0 p-6 sm:p-7">
         <div className="flex items-center justify-between">
           <Logo />
           <span className="text-[0.65rem] uppercase tracking-[0.24em] text-muted-foreground">Boarding pass</span>
         </div>
-        <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-end gap-3">
-          <div>
-            <div className="font-display text-6xl sm:text-7xl leading-none text-teal-deep">{f.from}</div>
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:gap-3">
+          <div className="min-w-0">
+            <div className="font-display text-5xl sm:text-7xl leading-none text-teal-deep">{f.from}</div>
             <div className="text-sm text-muted-foreground mt-1">{airportBy(f.from)?.city}</div>
           </div>
           <div className="pb-6 text-center text-xs text-muted-foreground">
@@ -60,8 +60,8 @@ function Pass({ b, p, pi, seg, si }: { b: Booking; p: Passenger; pi: number; seg
             </svg>
             {fmtDuration(f.durationMin)}{f.via ? ` via ${f.via}` : ""}
           </div>
-          <div className="text-right">
-            <div className="font-display text-6xl sm:text-7xl leading-none text-teal-deep">{f.to}</div>
+          <div className="min-w-0 text-right">
+            <div className="font-display text-5xl sm:text-7xl leading-none text-teal-deep">{f.to}</div>
             <div className="text-sm text-muted-foreground mt-1">{airportBy(f.to)?.city}</div>
           </div>
         </div>
@@ -83,7 +83,7 @@ function Pass({ b, p, pi, seg, si }: { b: Booking; p: Passenger; pi: number; seg
           ))}
         </dl>
       </div>
-      <div className="relative bg-teal-deep text-cream p-6 flex flex-col justify-between gap-5">
+      <div className="relative min-w-0 bg-teal-deep text-cream p-6 flex flex-col justify-between gap-5">
         <div className="absolute -left-[9px] top-0 bottom-0 w-[18px] perforation hidden md:block" aria-hidden="true" />
         <div className="absolute -top-[9px] left-0 right-0 h-[18px] md:hidden" style={{ backgroundImage: "radial-gradient(circle, hsl(var(--background)) 6px, transparent 6.5px)", backgroundSize: "18px 100%" }} aria-hidden="true" />
         <div>

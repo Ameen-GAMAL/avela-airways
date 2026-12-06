@@ -39,8 +39,8 @@ export function RealFares({ p }: { p: SearchParams }) {
           <p className="font-medium flex gap-2"><Info className="h-5 w-5 text-apricot shrink-0" />Real fare comparison covers one adult in economy only.</p>
           <p className="text-sm text-muted-foreground mt-1">Your search is for {p.adults} adult{p.adults > 1 ? "s" : ""}{p.children ? `, ${p.children} child${p.children > 1 ? "ren" : ""}` : ""} in {CABINS[p.cabin].label}. The provider only returns single-adult economy quotes, so we would rather show nothing than scale a price we cannot verify.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button onClick={() => setLocation(`/flights?${serializeSearch({ ...p, adults: 1, children: 0, cabin: "economy" })}`)} className="rounded-full bg-teal-deep text-cream px-4 py-2 text-sm" data-testid="button-fares-adjust">Compare for 1 adult, economy</button>
-            <button onClick={() => setLocation(`/flights?${serializeSearch(p)}&mode=demo`)} className="rounded-full border border-teal-deep px-4 py-2 text-sm" data-testid="button-fares-to-demo">Use the Avela demo instead</button>
+             <button onClick={() => setLocation(`/flights?${serializeSearch({ ...p, adults: 1, children: 0, cabin: "economy" })}`)} className="min-h-11 rounded-full bg-teal-deep text-cream px-4 py-2 text-sm" data-testid="button-fares-adjust">Compare for 1 adult, economy</button>
+             <button onClick={() => setLocation(`/flights?${serializeSearch(p)}&mode=demo`)} className="min-h-11 rounded-full border border-teal-deep px-4 py-2 text-sm" data-testid="button-fares-to-demo">Use the Avela demo instead</button>
           </div>
         </div>
       ) : !active ? (
@@ -91,10 +91,10 @@ export function RealFares({ p }: { p: SearchParams }) {
                   <div className="text-xs text-muted-foreground">1 adult, {scope}, indicative</div>
                   <div className="font-display text-3xl" data-testid={`text-real-price-${i}`}>{fmtCurrency(o.price, o.currency)}</div>
                   <div className="mt-2 flex flex-wrap gap-3 sm:justify-end">
-                    <button type="button" onClick={() => continueVirtually(o)} className="rounded-full bg-teal-deep px-4 py-2 text-sm font-medium text-cream hover:brightness-110" data-testid={`button-virtual-reservation-${i}`}>
+                    <button type="button" onClick={() => continueVirtually(o)} className="min-h-11 rounded-full bg-teal-deep px-4 py-2 text-sm font-medium text-cream hover:brightness-110" data-testid={`button-virtual-reservation-${i}`}>
                       Continue virtually
                     </button>
-                    <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-sm underline underline-offset-4 text-teal-deep" data-testid={`link-provider-${i}`}>
+                    <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4 text-teal-deep" data-testid={`link-provider-${i}`}>
                       View on provider site <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
                     </a>
                   </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, X, Info } from "lucide-react";
+import { Menu, X, Info, MessageCircle } from "lucide-react";
 import { useBookings } from "@/lib/storage";
 import { AskAvela } from "@/components/ask-avela";
 
@@ -44,6 +44,10 @@ function Header() {
   const [open, setOpen] = useState(false);
   const { bookings } = useBookings();
   const active = bookings.filter((b) => b.status === "confirmed").length;
+  const openAssistant = () => {
+    setOpen(false);
+    window.dispatchEvent(new Event("avela:open-assistant"));
+  };
   useEffect(() => setOpen(false), [location]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -57,14 +61,14 @@ function Header() {
         <Link href="/" className="rounded-md" aria-label="Avela Airways home" data-testid="link-home">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden md:flex items-center gap-1">
+        <nav aria-label="Main" className="hidden md:flex min-w-0 items-center gap-1">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               aria-current={isActive(n.href) ? "page" : undefined}
               data-testid={`link-nav-${n.href.slice(1)}`}
-              className={`relative px-3.5 py-2 rounded-full text-[0.95rem] transition-colors ${isActive(n.href) ? "bg-teal-deep text-cream" : "text-foreground/80 hover:bg-secondary"}`}
+              className={`relative whitespace-nowrap px-2.5 lg:px-3.5 py-2 rounded-full text-[0.95rem] transition-colors ${isActive(n.href) ? "bg-teal-deep text-cream" : "text-foreground/80 hover:bg-secondary"}`}
             >
               {n.label}
               {n.href === "/trips" && active > 0 && (
@@ -76,15 +80,41 @@ function Header() {
           ))}
         </nav>
         <button
-          className="md:hidden p-2 rounded-full hover:bg-secondary"
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-          aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen((o) => !o)}
-          data-testid="button-mobile-menu"
+          type="button"
+          className="hidden md:inline-flex lg:hidden h-11 w-11 items-center justify-center gap-2 rounded-full border border-teal-deep/20 px-3 text-teal-deep transition-colors hover:bg-secondary"
+          aria-label="Open Ask Avela travel assistant"
+          aria-haspopup="dialog"
+          aria-controls="ask-avela-panel"
+          onClick={openAssistant}
+          data-testid="button-open-ask-avela-header-desktop"
         >
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          <span className="sr-only">Ask Avela</span>
         </button>
+        <div className="flex items-center gap-1 md:hidden">
+          <button
+            type="button"
+            className="grid h-11 w-11 place-items-center rounded-full text-teal-deep hover:bg-secondary"
+            aria-label="Open Ask Avela travel assistant"
+            aria-haspopup="dialog"
+            aria-controls="ask-avela-panel"
+            onClick={openAssistant}
+            data-testid="button-open-ask-avela-header-mobile"
+          >
+            <MessageCircle className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="grid h-11 w-11 place-items-center rounded-full hover:bg-secondary"
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((o) => !o)}
+            data-testid="button-mobile-menu"
+          >
+            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
+        </div>
       </div>
       {open && (
         <nav id="mobile-nav" aria-label="Mobile" className="md:hidden border-t border-border bg-background px-4 pb-5 pt-2 rise">
@@ -93,7 +123,7 @@ function Header() {
               key={n.href}
               href={n.href}
               aria-current={isActive(n.href) ? "page" : undefined}
-              className="flex items-center justify-between py-3.5 border-b border-border/60 font-display text-2xl"
+              className="flex min-h-14 items-center justify-between py-3.5 border-b border-border/60 font-display text-2xl"
               data-testid={`link-mobile-${n.href.slice(1)}`}
             >
               {n.label}
@@ -122,18 +152,18 @@ function Footer() {
         <div>
           <h2 className="text-xs uppercase tracking-[0.22em] text-apricot mb-4">Travel</h2>
           <ul className="space-y-2.5">
-            <li><Link href="/flights" className="hover:underline">Compare fares or try the demo</Link></li>
-            <li><Link href="/destinations" className="hover:underline">Destinations</Link></li>
-            <li><Link href="/trips" className="hover:underline">My trips and tickets</Link></li>
+            <li><Link href="/flights" className="inline-block py-2 hover:underline">Compare fares or try the demo</Link></li>
+            <li><Link href="/destinations" className="inline-block py-2 hover:underline">Destinations</Link></li>
+            <li><Link href="/trips" className="inline-block py-2 hover:underline">My trips and tickets</Link></li>
           </ul>
         </div>
         <div>
           <h2 className="text-xs uppercase tracking-[0.22em] text-apricot mb-4">Support</h2>
           <ul className="space-y-2.5">
-            <li><Link href="/help#baggage" className="hover:underline">Baggage</Link></li>
-            <li><Link href="/help#faq" className="hover:underline">Questions</Link></li>
-            <li><Link href="/help#privacy" className="hover:underline">Privacy on this device</Link></li>
-            <li><Link href="/help#contact" className="hover:underline">Contact</Link></li>
+            <li><Link href="/help#baggage" className="inline-block py-2 hover:underline">Baggage</Link></li>
+            <li><Link href="/help#faq" className="inline-block py-2 hover:underline">Questions</Link></li>
+            <li><Link href="/help#privacy" className="inline-block py-2 hover:underline">Privacy on this device</Link></li>
+            <li><Link href="/help#contact" className="inline-block py-2 hover:underline">Contact</Link></li>
           </ul>
         </div>
       </div>

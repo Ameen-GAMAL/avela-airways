@@ -97,7 +97,7 @@ export default function Trips() {
 
       <div role="tablist" aria-label="Trip filter" className="mt-8 inline-flex rounded-full bg-secondary p-1">
         {(["upcoming", "past", "cancelled"] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-full text-sm capitalize transition ${tab === t ? "bg-card shadow-sm font-medium" : "text-muted-foreground hover:text-foreground"}`} data-testid={`tab-${t}`}>
+         <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`min-h-11 px-4 py-2 rounded-full text-sm capitalize transition ${tab === t ? "bg-card shadow-sm font-medium" : "text-muted-foreground hover:text-foreground"}`} data-testid={`tab-${t}`}>
             {t} <span className="text-xs opacity-70">{groups[t].length}</span>
           </button>
         ))}

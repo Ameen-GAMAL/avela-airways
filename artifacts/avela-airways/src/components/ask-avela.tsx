@@ -118,6 +118,15 @@ export function AskAvela() {
   }, [open]);
 
   useEffect(() => {
+    const openAssistant = () => {
+      setExpanded(false);
+      setOpen(true);
+    };
+    window.addEventListener("avela:open-assistant", openAssistant);
+    return () => window.removeEventListener("avela:open-assistant", openAssistant);
+  }, []);
+
+  useEffect(() => {
     if (open && scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight;
   }, [messages, mutation.isPending, open]);
 
@@ -234,7 +243,7 @@ export function AskAvela() {
           aria-expanded={open}
           aria-controls="ask-avela-panel"
           aria-label="Open Ask Avela travel assistant"
-          className="ask-avela-launcher no-print fixed bottom-5 right-5 z-[60] flex items-center gap-2.5 rounded-full border border-cream/20 bg-teal-deep px-4 py-3 text-cream shadow-[0_12px_34px_-12px_rgba(12,54,57,.48)] transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-apricot sm:bottom-7 sm:right-7"
+          className="ask-avela-launcher no-print fixed bottom-5 right-5 z-[60] hidden items-center gap-2.5 rounded-full border border-cream/20 bg-teal-deep px-4 py-3 text-cream shadow-[0_12px_34px_-12px_rgba(12,54,57,.48)] transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-apricot lg:flex sm:bottom-7 sm:right-7"
           data-testid="button-open-ask-avela"
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
@@ -273,7 +282,7 @@ export function AskAvela() {
               </div>
               <div className="flex shrink-0 gap-1">
                 {messages.length > 0 && (
-                  <button type="button" onClick={clearConversation} aria-label="Clear conversation" title="Clear conversation" className="rounded-full p-2 text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream" data-testid="button-clear-conversation">
+                  <button type="button" onClick={clearConversation} aria-label="Clear conversation" title="Clear conversation" className="grid h-11 w-11 place-items-center rounded-full text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream" data-testid="button-clear-conversation">
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
@@ -282,19 +291,19 @@ export function AskAvela() {
                   onClick={() => setExpanded((value) => !value)}
                   aria-label={expanded ? "Restore chat size" : "Expand chat"}
                   title={expanded ? "Restore chat size" : "Expand chat"}
-                  className="hidden rounded-full p-2 text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream sm:inline-flex"
+                  className="hidden h-11 w-11 place-items-center rounded-full text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream sm:inline-flex"
                   data-testid="button-expand-ask-avela"
                 >
                   {expanded ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
                 </button>
-                <button type="button" onClick={() => { setOpen(false); setExpanded(false); }} aria-label="Close assistant" className="rounded-full p-2 text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream" data-testid="button-close-ask-avela">
+                <button type="button" onClick={() => { setOpen(false); setExpanded(false); }} aria-label="Close assistant" className="grid h-11 w-11 place-items-center rounded-full text-cream/75 transition-colors hover:bg-cream/10 hover:text-cream" data-testid="button-close-ask-avela">
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
           </header>
 
-          <div ref={scrollArea} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite" aria-relevant="additions text" data-testid="conversation-messages">
+          <div ref={scrollArea} className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite" aria-relevant="additions text" data-testid="conversation-messages">
             {messages.length === 0 ? (
               <div className="flex min-h-full flex-col">
                 <div className="rounded-2xl border border-teal-deep/10 bg-card px-4 py-4 shadow-sm">
@@ -390,11 +399,11 @@ export function AskAvela() {
                     }
                   }}
                   placeholder="Ask about your next trip…"
-                  className="max-h-28 min-h-10 flex-1 resize-y bg-transparent px-2 py-2 text-[0.88rem] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/80"
+                  className="max-h-28 min-h-11 flex-1 resize-y bg-transparent px-2 py-2 text-[0.88rem] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/80"
                   disabled={mutation.isPending}
                   data-testid="input-ask-avela"
                 />
-                <button type="submit" disabled={!draft.trim() || mutation.isPending || retryDelay > 0} aria-label="Send message" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-apricot text-teal-ink transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0" data-testid="button-send-message">
+                <button type="submit" disabled={!draft.trim() || mutation.isPending || retryDelay > 0} aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-apricot text-teal-ink transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0" data-testid="button-send-message">
                   {mutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
