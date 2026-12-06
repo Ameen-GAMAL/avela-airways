@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSendAssistantMessage, type RealFare } from "@workspace/api-client-react";
 import type { AssistantMessageInput, AssistantSource } from "@workspace/api-client-react";
-import { ArrowUp, Check, ExternalLink, LoaderCircle, Maximize2, MessageCircle, Minimize2, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ExternalLink, LoaderCircle, Maximize2, MessageCircle, Minimize2, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
 import { useLocation } from "wouter";
 import { airportBy } from "@/lib/data";
 import { fmtCurrency, fmtStamp } from "@/lib/travel";
 import { saveFareDraft } from "@/lib/storage";
+
+type RequestStatus = { code: number; text: string } | null;
 
 type ChatLine = {
   id: number;
@@ -13,6 +15,7 @@ type ChatLine = {
   content: string;
   sources?: AssistantSource[];
   fareOptions?: RealFare[];
+  requestStatus?: RequestStatus;
 };
 
 const SUGGESTION = "What should I know before planning a trip to Madeira?";
@@ -106,7 +109,18 @@ export function AskAvela() {
   const [error, setError] = useState("");
   const [retryDelay, setRetryDelay] = useState(0);
   const [privacyError, setPrivacyError] = useState("");
-  const mutation = useSendAssistantMessage();
+  const [expandedStatusId, setExpandedStatusId] = useState<number | null>(null);
+  const requestStatus = useRef<RequestStatus>(null);
+  const mutation = useSendAssistantMessage({
+    request: {
+      onResponse: (response) => {
+        requestStatus.current = {
+          code: response.status,
+          text: response.statusText || "Response received",
+        };
+      },
+    },
+  });
   const nextId = useRef(0);
   const scrollArea = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -159,9 +173,11 @@ export function AskAvela() {
     const apiMessages: AssistantMessageInput[] = turn
       .slice(-10)
       .map(({ role, content }) => ({ role, content }));
+    requestStatus.current = null;
     try {
       const result = await mutation.mutateAsync({ data: { messages: apiMessages } });
       if (version !== conversationVersion.current) return;
+      const status = requestStatus.current;
       const asksForFareData = /\b(?:fares?|flight prices?|ticket prices?|flight costs?|find (?:me )?(?:a )?flight|search flights?|compare flights?)\b/i.test(userLine.content);
       const asksForWeatherData = /\b(?:weather|forecast|temperature|rainfall|wind speed)\b/i.test(userLine.content);
       const hasFlightSource = result.sources.some((source) => source.kind === "flights");
@@ -170,15 +186,20 @@ export function AskAvela() {
         asksForFareData && !hasFlightSource && hasSpecificFareClaim(result.reply) ? "current fare" : "",
         asksForWeatherData && !hasWeatherSource && hasSpecificWeatherClaim(result.reply) ? "current weather" : "",
       ].filter(Boolean);
-      setMessages((existing) => [...existing, {
-        id: ++nextId.current,
-        role: "assistant",
-        content: unavailableTopics.length ? `No ${unavailableTopics.join(" or ")} details found.` : result.reply,
-        sources: unavailableTopics.length ? [] : result.sources,
-        fareOptions: unavailableTopics.length ? undefined : result.fareOptions,
-      }]);
+      setMessages((existing) => [
+        ...existing.map((message) => message.id === userLine.id ? { ...message, requestStatus: status } : message),
+        {
+          id: ++nextId.current,
+          role: "assistant",
+          content: unavailableTopics.length ? `No ${unavailableTopics.join(" or ")} details found.` : result.reply,
+          sources: unavailableTopics.length ? [] : result.sources,
+          fareOptions: unavailableTopics.length ? undefined : result.fareOptions,
+        },
+      ]);
     } catch (error) {
       if (version !== conversationVersion.current) return;
+      const status = requestStatus.current;
+      setMessages((existing) => existing.map((message) => message.id === userLine.id ? { ...message, requestStatus: status } : message));
       const details = assistantFailureDetails(error);
       setError(details.message);
       setRetryDelay(details.retryAfter);
@@ -228,6 +249,7 @@ export function AskAvela() {
     setError("");
     setRetryDelay(0);
     setPrivacyError("");
+    setExpandedStatusId(null);
     setDraft("");
     lastUserTurn.current = null;
     nextId.current += 1;
@@ -329,6 +351,28 @@ export function AskAvela() {
                     <div className={`max-w-[88%] rounded-2xl px-3.5 py-3 ${message.role === "user" ? "rounded-br-md bg-teal-deep text-cream" : "rounded-bl-md border border-border bg-card text-foreground/85 shadow-sm"}`}>
                       {message.role === "assistant" && <div className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.15em] text-teal-deep/65">Ask Avela</div>}
                       <p className="whitespace-pre-wrap text-[0.86rem] leading-relaxed">{message.content}</p>
+                      {message.role === "user" && message.requestStatus !== undefined && (
+                        <div className="mt-2.5">
+                          <button
+                            type="button"
+                            aria-expanded={expandedStatusId === message.id}
+                            aria-controls={`request-status-details-${message.id}`}
+                            aria-label={message.requestStatus ? `Show HTTP status ${message.requestStatus.code}` : "Show request status; no HTTP response received"}
+                            onClick={() => setExpandedStatusId((current) => current === message.id ? null : message.id)}
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-cream/30 bg-cream/10 px-3 text-[0.7rem] font-medium text-cream transition-colors hover:bg-cream/20"
+                            data-testid={`button-request-status-${message.id}`}
+                          >
+                            <span>{message.requestStatus ? `HTTP ${message.requestStatus.code}` : "No HTTP response"}</span>
+                            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expandedStatusId === message.id ? "rotate-180" : ""}`} aria-hidden="true" />
+                          </button>
+                          {expandedStatusId === message.id && (
+                            <div id={`request-status-details-${message.id}`} className="mt-2 rounded-lg border border-cream/20 bg-cream/10 px-3 py-2 text-[0.7rem] leading-relaxed text-cream/90" data-testid={`request-status-details-${message.id}`}>
+                              <div>POST /api/assistant/chat</div>
+                              <div>{message.requestStatus ? `HTTP ${message.requestStatus.code} ${message.requestStatus.text}` : "The request did not receive an HTTP response."}</div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                       {message.sources && <SourceChips sources={message.sources} />}
                       {message.fareOptions && message.fareOptions.length > 0 && (
                         <div className="mt-3 space-y-2.5" aria-label="Fare choices from the API">
