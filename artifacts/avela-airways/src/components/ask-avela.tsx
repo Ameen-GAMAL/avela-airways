@@ -40,6 +40,24 @@ function hasSpecificWeatherClaim(text: string) {
   );
 }
 
+function assistantFailureDetails(error: unknown) {
+  const failure = error && typeof error === "object"
+    ? error as { data?: unknown; headers?: { get?: (name: string) => string | null } }
+    : {};
+  const body = failure.data && typeof failure.data === "object"
+    ? failure.data as { error?: unknown }
+    : {};
+  const message = typeof body.error === "string"
+    ? body.error
+    : "We couldn’t reach the assistant just now. Your message is still here; try again when you’re ready.";
+  const retryHeader = failure.headers?.get?.("Retry-After");
+  const retryAfter = retryHeader ? Number(retryHeader) : 0;
+  return {
+    message,
+    retryAfter: Number.isFinite(retryAfter) ? Math.max(0, Math.min(60, retryAfter)) : 0,
+  };
+}
+
 function SourceChips({ sources }: { sources: AssistantSource[] }) {
   if (!sources.length) return null;
   return (
@@ -73,6 +91,7 @@ export function AskAvela() {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatLine[]>([]);
   const [error, setError] = useState("");
+  const [retryDelay, setRetryDelay] = useState(0);
   const [privacyError, setPrivacyError] = useState("");
   const mutation = useSendAssistantMessage();
   const nextId = useRef(0);
@@ -90,6 +109,12 @@ export function AskAvela() {
   }, [messages, mutation.isPending, open]);
 
   useEffect(() => {
+    if (retryDelay <= 0) return;
+    const timer = window.setTimeout(() => setRetryDelay((current) => Math.max(0, current - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [retryDelay]);
+
+  useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -103,6 +128,7 @@ export function AskAvela() {
 
   async function sendTurn(userLine: ChatLine, current: ChatLine[]) {
     setError("");
+    setRetryDelay(0);
     setPrivacyError("");
     const version = conversationVersion.current;
     const turn = [...current, userLine];
@@ -128,9 +154,11 @@ export function AskAvela() {
         content: unavailableTopics.length ? `No ${unavailableTopics.join(" or ")} details found.` : result.reply,
         sources: unavailableTopics.length ? [] : result.sources,
       }]);
-    } catch {
+    } catch (error) {
       if (version !== conversationVersion.current) return;
-      setError("We couldn’t reach the assistant just now. Your message is still here; try again when you’re ready.");
+      const details = assistantFailureDetails(error);
+      setError(details.message);
+      setRetryDelay(details.retryAfter);
     }
   }
 
@@ -153,7 +181,7 @@ export function AskAvela() {
   }
 
   function retry() {
-    if (!lastUserTurn.current || mutation.isPending) return;
+    if (!lastUserTurn.current || mutation.isPending || retryDelay > 0) return;
     const userTurn = lastUserTurn.current;
     const withoutTrailingUser = messages[messages.length - 1]?.id === userTurn.id ? messages.slice(0, -1) : messages;
     void sendTurn(userTurn, withoutTrailingUser);
@@ -163,6 +191,7 @@ export function AskAvela() {
     conversationVersion.current += 1;
     setMessages([]);
     setError("");
+    setRetryDelay(0);
     setPrivacyError("");
     setDraft("");
     lastUserTurn.current = null;
@@ -283,8 +312,8 @@ export function AskAvela() {
             {error && (
               <div className="mt-4 rounded-xl border border-destructive/25 bg-destructive/5 p-3.5" role="alert" data-testid="status-assistant-error">
                 <p className="text-sm leading-relaxed text-foreground/85">{error}</p>
-                <button type="button" onClick={retry} disabled={mutation.isPending} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-deep underline-offset-4 hover:underline disabled:opacity-50" data-testid="button-retry-assistant">
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Try again
+                <button type="button" onClick={retry} disabled={mutation.isPending || retryDelay > 0} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-deep underline-offset-4 hover:underline disabled:opacity-50" data-testid="button-retry-assistant">
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> {retryDelay > 0 ? `Try again in ${retryDelay}s` : "Try again"}
                 </button>
               </div>
             )}

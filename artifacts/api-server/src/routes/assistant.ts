@@ -396,6 +396,7 @@ router.post("/assistant/chat", async (req, res): Promise<void> => {
   }
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   if (!withinRateLimit(ip)) {
+    res.setHeader("Retry-After", "60");
     res.status(429).json({ error: "Too many messages at once. Please wait a minute and try again." });
     return;
   }
@@ -412,14 +413,17 @@ router.post("/assistant/chat", async (req, res): Promise<void> => {
     const status = error && typeof error === "object" && "status" in error
       ? Number((error as { status?: unknown }).status)
       : undefined;
+    modelCache = undefined;
     if (status === 401 || status === 403) {
       req.log.error({ upstreamStatus: status }, "OpenRouter rejected the configured key");
     } else {
       req.log.warn({ upstreamStatus: status }, "All eligible free assistant models failed");
     }
+    res.setHeader("Retry-After", "20");
     res.status(503).json({
-      error:
-        "Free AI models are busy or unavailable right now. Your message was not sent to a paid model; please try again shortly.",
+      error: status === 401 || status === 403
+        ? "The AI service rejected its saved connection. The site owner needs to check the OpenRouter setup."
+        : "Ask Avela’s free models are temporarily unavailable. Wait 20 seconds and try again. No paid model was used.",
     });
   }
 });
