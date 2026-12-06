@@ -166,15 +166,19 @@ export default function Flights() {
         )}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="Results mode" className="inline-flex rounded-full border border-input bg-card p-1 text-sm">
+      <div className="mt-6 rounded-2xl border border-border bg-card/70 p-3 sm:flex sm:items-center sm:justify-between sm:gap-5 sm:p-4">
+        <div role="tablist" aria-label="Results mode" className="grid grid-cols-2 rounded-full border border-input bg-background p-1 text-sm sm:inline-flex sm:shrink-0">
           {(["real", "demo"] as const).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} onClick={() => setLocation(`/flights?${withMode(serializeSearch(p), m)}`)} className={`min-h-11 px-4 py-2 rounded-full transition-colors ${mode === m ? "bg-teal-deep text-cream" : "hover:bg-secondary"}`} data-testid={`tab-mode-${m}`}>
-              {m === "real" ? "Real fares" : "Avela demo"}
+              {m === "real" ? "Provider fares" : "Avela demo"}
             </button>
           ))}
         </div>
-        <p className="text-sm text-muted-foreground">{mode === "real" ? "Indicative prices from real airlines. Nothing is booked here." : "Fictional flights and prices. Creates a pretend ticket only."}</p>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:mt-0" data-testid="text-mode-explanation">
+          {mode === "real"
+            ? "Cached third-party quotes for real airlines. Use the provider link to continue there, or save a separate local-only Avela reservation."
+            : "Fictional schedules and prices. Continue to create a pretend Avela ticket saved only in this browser; no payment is taken."}
+        </p>
       </div>
 
       {!valid ? (
@@ -192,7 +196,7 @@ export default function Flights() {
         </>
       ) : (
         <>
-          <div className="mt-6 rounded-2xl bg-apricot/15 border border-apricot/50 px-4 py-3 text-sm" role="note" data-testid="text-demo-label"><strong>Demo mode.</strong> Avela Airways is fictional. These schedules and prices are generated, and booking creates a pretend ticket with no payment.</div>
+          <div className="mt-6 rounded-2xl bg-apricot/15 border border-apricot/50 px-4 py-3 text-sm" role="note" data-testid="text-demo-label"><strong>Fictional Avela demo.</strong> These schedules and prices are generated for this demo. Continuing saves a pretend ticket in this browser only; it is not an airline booking and no payment is taken.</div>
           {/* progress */}
           <ol className="mt-8 flex flex-wrap gap-2 text-sm" aria-label="Booking progress">
             {[

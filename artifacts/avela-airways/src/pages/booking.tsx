@@ -192,11 +192,20 @@ export default function Booking() {
         {step === "pax" ? (
           <form onSubmit={toReview} noValidate aria-labelledby="pax-h">
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <h1 id="pax-h" className="font-display text-4xl">Who's travelling?</h1>
+              <div>
+                {isVirtualFare && <p className="text-xs font-medium uppercase tracking-[0.22em] text-apricot" data-testid="text-virtual-details-label">Local-only virtual reservation</p>}
+                <h1 id="pax-h" className="font-display text-4xl mt-1">Who's travelling?</h1>
+              </div>
               <button type="button" onClick={fillSample} className="min-h-11 rounded-full border border-teal-deep px-4 py-2 text-sm flex items-center gap-2 hover:bg-teal-deep hover:text-cream transition-colors" data-testid="button-fill-sample">
                 <Sparkles className="h-4 w-4" /> Fill sample details
               </button>
             </div>
+            {isVirtualFare && (
+              <div className="mt-4 rounded-2xl border border-apricot/50 bg-apricot/10 p-4 text-sm leading-relaxed" role="note" data-testid="notice-virtual-details">
+                <strong className="text-teal-ink">This is a local demo, not airline check-in.</strong>
+                <span className="text-muted-foreground"> These details are stored with your virtual reservation in this browser only. They are not sent to the provider. Saving does not hold this quote, issue a real ticket, or take payment.</span>
+              </div>
+            )}
             <div className="sr-only" aria-live="assertive">{Object.keys(errors).length ? `${Object.keys(errors).length} fields need attention.` : ""}</div>
             {pax.map((p, i) => (
               <fieldset key={i} className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6">
@@ -250,15 +259,18 @@ export default function Booking() {
         ) : (
           <section aria-labelledby="review-h">
             <h1 id="review-h" tabIndex={-1} className="font-display text-4xl outline-none">{isVirtualFare ? "Review virtual reservation" : "Review before you confirm"}</h1>
-            <p className="text-muted-foreground mt-2">{isVirtualFare ? "Review the selected quote and traveller details before saving the virtual reservation." : "Everything below is exactly what will appear on your tickets."}</p>
+            <p className="text-muted-foreground mt-2">{isVirtualFare ? "Review the provider quote and the details saved locally with your virtual reservation." : "Everything below is exactly what will appear on your tickets."}</p>
             {fareOffer ? (
               <div className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6" data-testid="card-selected-real-fare">
                 <div className="text-xs uppercase tracking-[0.18em] text-apricot">Selected provider quote</div>
                 <h2 className="font-display text-2xl mt-2">{fareOffer.airlineName} · {fareOffer.flightNumber}</h2>
                 <p className="mt-2">{airportBy(fareOffer.origin)?.city ?? fareOffer.origin} → {airportBy(fareOffer.destination)?.city ?? fareOffer.destination}</p>
                 <p className="text-sm text-muted-foreground mt-1">Departs {fmtStamp(fareOffer.departureAt)}{fareOffer.returnAt ? ` · Returns ${fmtStamp(fareOffer.returnAt)}` : ""} · {fareOffer.transfers === 0 ? "Nonstop" : `${fareOffer.transfers} stop${fareOffer.transfers === 1 ? "" : "s"}`}</p>
-                <p className="font-display text-3xl mt-4">{totalLabel}</p>
-                <p className="text-sm text-muted-foreground mt-1">One adult, economy. Indicative provider quote; cabin, baggage, taxes, and final availability are not verified here.</p>
+                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-display text-3xl">{totalLabel}</p>
+                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Provider amount · unchanged</span>
+                </div>
+                <p className="text-sm text-muted-foreground mt-2">One adult, economy. This is an indicative cached quote, not a guaranteed fare. Cabin, baggage, taxes and current availability are not verified here.</p>
               </div>
             ) : draft.segments.map((seg, i) => (
               <div key={i} className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6">
@@ -284,7 +296,7 @@ export default function Booking() {
               </ul>
               <p className="text-sm text-muted-foreground mt-2">Contact: {contact.email} · {contact.phone}</p>
             </div>
-            {isVirtualFare && <p className="mt-5 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm" role="note">This records a virtual reservation in this browser only. It does not book with the airline, hold the fare, or issue a real ticket.</p>}
+            {isVirtualFare && <p className="mt-5 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" role="note" data-testid="notice-virtual-confirm">Saving records this virtual reservation in this browser only. It does not contact the airline, hold the fare, issue a real ticket, or accept payment.</p>}
             {!fareOffer && <div className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6">
               <h2 className="font-display text-2xl">Price breakdown</h2>
               <table className="mt-3 w-full text-sm">
@@ -313,7 +325,7 @@ export default function Booking() {
               </div>
             )}
             <button onClick={confirm} disabled={busy} className="mt-6 w-full rounded-full bg-teal-deep text-cream font-semibold px-8 py-4 text-lg hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60" data-testid="button-confirm">
-              {isVirtualFare ? "Save virtual reservation" : "Confirm booking"} · {totalLabel}
+              {busy ? "Saving locally…" : isVirtualFare ? "Save virtual reservation" : "Confirm demo booking"} · {totalLabel}
             </button>
           </section>
         )}

@@ -146,13 +146,13 @@ export default function TicketPage() {
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-apricot">{b.source === "real-fare" ? "Virtual reservation reference" : "Booking reference"}</p>
           <h1 ref={headRef} tabIndex={-1} className="font-mono text-5xl md:text-6xl tracking-[0.12em] mt-1 outline-none" data-testid="text-reference">{b.reference}</h1>
-          <p className="text-muted-foreground mt-2 text-sm">
-            {b.status === "cancelled" ? <span className="text-destructive font-medium">{b.source === "real-fare" ? "Cancelled." : "Cancelled. These passes are void."}</span> : b.source === "real-fare" ? "Virtual reservation" : "Confirmed"} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {b.source === "real-fare" ? "1 provider itinerary" : `${b.segments.length} flight${b.segments.length > 1 ? "s" : ""}`} · total {b.currency ? fmtCurrency(b.total, b.currency) : fmtMoney(b.total)}
+          <p className="text-muted-foreground mt-2 text-sm" data-testid="text-ticket-summary">
+            {b.status === "cancelled" ? <span className="text-destructive font-medium">{b.source === "real-fare" ? "Cancelled locally." : "Cancelled. These passes are void."}</span> : b.source === "real-fare" ? "Saved locally · virtual reservation" : "Demo booking confirmed"} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {b.source === "real-fare" ? "1 provider quote" : `${b.segments.length} flight${b.segments.length > 1 ? "s" : ""}`} · {b.source === "real-fare" ? "indicative amount" : "total"} {b.currency ? fmtCurrency(b.total, b.currency) : fmtMoney(b.total)}
           </p>
         </div>
         <div className="no-print flex gap-3 flex-wrap">
           <button onClick={() => window.print()} className="rounded-full bg-apricot text-teal-ink font-semibold px-5 py-3 flex items-center gap-2 hover:brightness-105" data-testid="button-print">
-            <Printer className="h-4 w-4" /> Print or save PDF
+            <Printer className="h-4 w-4" /> {b.source === "real-fare" ? "Print reservation summary" : "Print or save PDF"}
           </button>
           {b.status === "confirmed" && (
             <button onClick={() => ask(b, "cancel")} className="rounded-full border border-input px-5 py-3 flex items-center gap-2 hover:border-destructive hover:text-destructive" data-testid="button-cancel-booking">
@@ -173,7 +173,7 @@ export default function TicketPage() {
               <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Stops</dt><dd className="mt-1 font-medium">{b.fareOffer.transfers === 0 ? "Nonstop" : `${b.fareOffer.transfers} stop${b.fareOffer.transfers === 1 ? "" : "s"}`}</dd></div>
               <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Indicative fare</dt><dd className="mt-1 font-display text-2xl">{fmtCurrency(b.fareOffer.price, b.fareOffer.currency)}</dd></div>
             </dl>
-            <p className="mt-6 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm">This is a virtual reservation saved in this browser. The airline has not been contacted; no fare is held and no real ticket or boarding pass was issued.</p>
+            <p className="mt-6 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" data-testid="notice-saved-virtual">Virtual reservation, saved in this browser only. This page is a saved quote summary—not a ticket or boarding pass. The airline has not been contacted, the fare is not held, and no payment was taken.</p>
             <a href={b.fareOffer.url} target="_blank" rel="noopener noreferrer nofollow" className="no-print mt-4 inline-flex text-sm text-teal-deep underline underline-offset-4">Check the current offer with the provider</a>
           </section>
         ) : b.segments.map((seg, si) => (

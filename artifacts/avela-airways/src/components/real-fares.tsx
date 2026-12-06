@@ -10,6 +10,7 @@ import { RetryButton } from "./retry-button";
 
 type DateCandidate = { search: SearchParams; params: GetRealFaresParams };
 type DateSearchRange = "none" | "nearby" | "week";
+type FareSort = "price" | "stops" | "departure";
 
 function dateCandidates(p: SearchParams, offsets: number[]): DateCandidate[] {
   const today = todayYmd();
@@ -39,11 +40,35 @@ export function RealFares({ p, onEditSearch }: { p: SearchParams; onEditSearch: 
   const [requested, setRequested] = useState<string | null>(null);
   const [dateSearchKey, setDateSearchKey] = useState<string | null>(null);
   const [dateSearchRange, setDateSearchRange] = useState<DateSearchRange>("none");
+  const [sort, setSort] = useState<FareSort>("price");
   const [saveError, setSaveError] = useState("");
   const q = useGetRealFares(params, { query: { enabled: requested === key, retry: false, staleTime: 10 * 60_000, queryKey: getGetRealFaresQueryKey(params) } });
   type FareChoice = NonNullable<typeof q.data>["offers"][number];
   const active = requested === key || q.data !== undefined;
   const supported = p.adults === 1 && p.children === 0 && p.cabin === "economy";
+  const sortedOffers = useMemo(() => {
+    const offers = q.data?.offers ?? [];
+    return offers
+      .map((offer, originalIndex) => ({ offer, originalIndex }))
+      .sort((a, b) => {
+        const currencyOrder = a.offer.currency.toUpperCase().localeCompare(b.offer.currency.toUpperCase());
+        const difference = sort === "stops"
+          ? a.offer.transfers - b.offer.transfers
+          : sort === "departure"
+            ? Date.parse(a.offer.departureAt) - Date.parse(b.offer.departureAt)
+            : currencyOrder || a.offer.price - b.offer.price;
+        return (Number.isNaN(difference) ? 0 : difference) || a.originalIndex - b.originalIndex;
+      });
+  }, [q.data?.offers, sort]);
+  const lowestByCurrency = useMemo(() => {
+    const lowest = new Map<string, number>();
+    for (const offer of q.data?.offers ?? []) {
+      const currency = offer.currency.toUpperCase();
+      const current = lowest.get(currency);
+      if (current === undefined || offer.price < current) lowest.set(currency, offer.price);
+    }
+    return lowest;
+  }, [q.data?.offers]);
   const nearbyDates = useMemo(() => {
     return dateCandidates(p, [-3, -2, -1, 1, 2, 3]);
   }, [p.from, p.to, p.depart, p.ret, p.trip, p.adults, p.children, p.cabin]);
@@ -131,8 +156,17 @@ export function RealFares({ p, onEditSearch }: { p: SearchParams; onEditSearch: 
 
   return (
     <section className="mt-8" aria-labelledby="real-h">
-      <h1 id="real-h" className="font-display text-3xl sm:text-4xl">Real fares, {from} to {to}</h1>
-      <p className="text-muted-foreground mt-1 max-w-2xl">Cached quotes from an external fare provider for real airlines. Avela does not sell these. Prices are indicative and can change or vanish before you reach the provider.</p>
+      <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.24em] text-teal-deep" data-testid="text-fare-source-kicker">External provider quotes</p>
+          <h1 id="real-h" className="font-display text-3xl sm:text-4xl mt-2">Real fares, {from} to {to}</h1>
+          <p className="text-muted-foreground mt-2 max-w-2xl">Cached quotes for real airlines, passed through exactly as the provider returned them. Avela does not sell or guarantee these fares.</p>
+        </div>
+        <div className="rounded-2xl border border-apricot/50 bg-apricot/10 px-4 py-3 text-sm lg:max-w-xs" data-testid="notice-virtual-reservation">
+          <p className="font-medium text-teal-ink">Want to try the Avela flow?</p>
+          <p className="mt-1 text-muted-foreground">A virtual reservation is saved in this browser only. It does not contact the airline, hold a fare, issue a real ticket, or take payment.</p>
+        </div>
+      </div>
 
       {!supported ? (
         <div className="mt-6 rounded-2xl border border-apricot/60 bg-apricot/10 p-5" role="status" data-testid="status-fares-unsupported">
@@ -167,19 +201,21 @@ export function RealFares({ p, onEditSearch }: { p: SearchParams; onEditSearch: 
           </div>
         </div>
       ) : q.data && q.data.offers.length === 0 ? (
-        <div className="mt-6 rounded-[1.5rem] border border-dashed border-input bg-card/60 p-8 text-center" data-testid="status-fares-empty">
-          <SearchX className="h-9 w-9 mx-auto text-apricot" aria-hidden="true" />
-          <h2 className="font-display text-2xl mt-3">No cached quotes for these dates</h2>
-          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">No recent fare quotes were found for this route and date.</p>
-          <p className="text-xs text-muted-foreground mt-3">Source {q.data.source}, checked {fmtStamp(q.data.retrievedAt)}.</p>
+        <div className="mt-6 rounded-[1.5rem] border border-dashed border-input bg-card/60 p-5 sm:p-8" data-testid="status-fares-empty">
+          <div className="text-center">
+            <SearchX className="h-9 w-9 mx-auto text-apricot" aria-hidden="true" />
+            <h2 className="font-display text-2xl mt-3">No cached quotes for these dates</h2>
+            <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">No recent fare quotes were found for this route and date.</p>
+            <p className="text-xs text-muted-foreground mt-3">Source {q.data.source}, checked {fmtStamp(q.data.retrievedAt)}.</p>
+          </div>
           <div className="mt-5 border-t border-border/70 pt-4">
             {nearbyDates.length > 0 && !nearbySearched && (
               <>
                 <p className="text-sm text-foreground/80">Check dates up to three days either side.</p>
-                <button
+                  <button
                   type="button"
                   onClick={() => { setDateSearchKey(key); setDateSearchRange("nearby"); }}
-                  className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-teal-deep px-5 py-2.5 text-sm font-medium text-cream transition-colors hover:brightness-110"
+                  className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-teal-deep px-5 py-2.5 text-sm font-medium text-cream transition-colors hover:brightness-110 sm:w-auto"
                   data-testid="button-find-nearby-fares"
                 >
                   <CalendarDays className="h-4 w-4" aria-hidden="true" />
@@ -216,7 +252,7 @@ export function RealFares({ p, onEditSearch }: { p: SearchParams; onEditSearch: 
                 <button
                   type="button"
                   onClick={() => setDateSearchRange("week")}
-                  className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-teal-deep px-5 py-2.5 text-sm font-medium text-teal-deep transition-colors hover:bg-secondary"
+                  className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-teal-deep px-5 py-2.5 text-sm font-medium text-teal-deep transition-colors hover:bg-secondary sm:w-auto"
                   data-testid="button-find-wider-fares"
                 >
                   <CalendarDays className="h-4 w-4" aria-hidden="true" />
@@ -247,44 +283,85 @@ export function RealFares({ p, onEditSearch }: { p: SearchParams; onEditSearch: 
                 )}
               </div>
             )}
-            <div className="mt-5 flex flex-wrap justify-center gap-2 border-t border-border/70 pt-4">
-              <button type="button" onClick={onEditSearch} className="min-h-11 rounded-full border border-teal-deep px-4 py-2 text-sm" data-testid="button-empty-edit-search">Change route or dates</button>
-              <button type="button" onClick={switchToDemo} className="min-h-11 rounded-full bg-teal-deep px-4 py-2 text-sm text-cream" data-testid="button-empty-to-demo">Continue with Avela demo</button>
+            <div className="mt-5 grid gap-2 border-t border-border/70 pt-4 sm:flex sm:flex-wrap sm:justify-center">
+              <button type="button" onClick={onEditSearch} className="min-h-11 w-full rounded-full border border-teal-deep px-4 py-2 text-sm sm:w-auto" data-testid="button-empty-edit-search">Change route or dates</button>
+              <button type="button" onClick={switchToDemo} className="min-h-11 w-full rounded-full bg-teal-deep px-4 py-2 text-sm text-cream sm:w-auto" data-testid="button-empty-to-demo">Continue with Avela demo</button>
             </div>
           </div>
         </div>
       ) : q.data ? (
         <>
           {saveError && <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
-          <div className="mt-6 rounded-2xl bg-sand/60 border border-border p-4 text-sm" data-testid="text-fares-notice">
-            <p><strong>Source:</strong> {q.data.source} · <strong>Retrieved:</strong> {fmtStamp(q.data.retrievedAt)}</p>
-            <p className="mt-1 text-muted-foreground">{q.data.notice}</p>
-            <p className="mt-1 text-muted-foreground">Each price is for one adult, {scope}, in the currency the provider returned. Cached and indicative, not a guaranteed quote. Taxes, baggage and cabin are not verified by Avela.</p>
+          <div className="mt-6 rounded-2xl border border-teal-deep/20 bg-sand/60 p-4 sm:p-5 text-sm" data-testid="text-fares-notice">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+              <p><strong>Quote source:</strong> {q.data.source}</p>
+              <p className="text-muted-foreground"><strong className="text-foreground">Retrieved:</strong> {fmtStamp(q.data.retrievedAt)}</p>
+            </div>
+            <p className="mt-2 text-muted-foreground">{q.data.notice}</p>
+            <p className="mt-2 border-t border-teal-deep/10 pt-2 text-muted-foreground">One adult, {scope}. Amount, currency and dates are provider data—not recalculated by Avela. Cached and indicative, not guaranteed; availability may change. Taxes, baggage and cabin are not verified here.</p>
           </div>
-          <ul className="mt-4 space-y-3">
-            {q.data.offers.map((o, i) => (
-              <li key={`${o.airlineCode}${o.flightNumber}${o.departureAt}${i}`} className="rounded-[1.5rem] border border-border bg-card p-5 grid gap-4 sm:grid-cols-[1fr_auto] items-center rise" style={{ animationDelay: `${i * 40}ms`, animationDuration: ".4s" }} data-testid={`card-real-fare-${i}`}>
-                <div>
-                  <div className="text-sm"><span className="font-medium">{o.airlineName}</span> <span className="font-mono text-muted-foreground">{o.airlineCode} {o.flightNumber}</span></div>
-                  <div className="font-display text-xl mt-1">{o.origin} → {o.destination}</div>
-                  <div className="text-sm text-muted-foreground mt-1">
-                    Departs {fmtStamp(o.departureAt)}{o.returnAt ? ` · Returns ${fmtStamp(o.returnAt)}` : ""} · {o.transfers === 0 ? "Nonstop" : `${o.transfers} stop${o.transfers > 1 ? "s" : ""}`}
+          <div className="mt-5 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:flex sm:items-center sm:justify-between sm:gap-5" data-testid="fare-results-controls">
+            <div>
+              <p className="font-medium" data-testid="text-fare-result-count">{q.data.offers.length} provider quote{q.data.offers.length === 1 ? "" : "s"}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Price sorting compares amounts only within each currency; no conversion is applied.</p>
+            </div>
+            <label className="grid gap-1.5 text-sm sm:min-w-56">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Sort quotes</span>
+              <select
+                value={sort}
+                onChange={(event) => setSort(event.target.value as FareSort)}
+                className="min-h-11 w-full rounded-xl border border-input bg-background px-3"
+                data-testid="select-fare-sort"
+              >
+                <option value="price">Lowest provider amount</option>
+                <option value="stops">Fewest stops</option>
+                <option value="departure">Earliest departure</option>
+              </select>
+            </label>
+          </div>
+          <ul className="mt-3 space-y-3" data-testid="list-real-fares">
+            {sortedOffers.map(({ offer: o, originalIndex }, i) => {
+              const isLowest = o.price === lowestByCurrency.get(o.currency.toUpperCase());
+              return (
+              <li key={`${o.airlineCode}${o.flightNumber}${o.departureAt}${originalIndex}`} className="rounded-[1.5rem] border border-border bg-card overflow-hidden rise" style={{ animationDelay: `${i * 40}ms`, animationDuration: ".4s" }} data-testid={`card-real-fare-${originalIndex}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-sand/35 px-5 py-3">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-deep">
+                    <span className="h-2 w-2 rounded-full bg-teal-deep" aria-hidden="true" /> Provider quote
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isLowest && <span className="rounded-full bg-apricot/20 px-2.5 py-1 text-xs font-medium text-teal-ink" data-testid={`badge-lowest-fare-${originalIndex}`}>Lowest shown · {o.currency.toUpperCase()}</span>}
+                    <span className="text-xs text-muted-foreground">Indicative · not a booking</span>
                   </div>
                 </div>
-                <div className="sm:text-right">
-                  <div className="text-xs text-muted-foreground">1 adult, {scope}, indicative</div>
-                  <div className="font-display text-3xl" data-testid={`text-real-price-${i}`}>{fmtCurrency(o.price, o.currency)}</div>
-                  <div className="mt-2 flex flex-wrap gap-3 sm:justify-end">
-                    <button type="button" onClick={() => continueVirtually(o)} className="min-h-11 rounded-full bg-teal-deep px-4 py-2 text-sm font-medium text-cream hover:brightness-110" data-testid={`button-virtual-reservation-${i}`}>
-                      Continue virtually
-                    </button>
-                    <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4 text-teal-deep" data-testid={`link-provider-${i}`}>
-                      View on provider site <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
-                    </a>
+                <div className="grid gap-5 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+                  <div className="min-w-0">
+                    <div className="text-sm"><span className="font-medium">{o.airlineName}</span> <span className="font-mono text-muted-foreground">{o.airlineCode} {o.flightNumber}</span></div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-display text-2xl">{o.origin}</span>
+                      <span className="text-apricot" aria-hidden="true">→</span>
+                      <span className="font-display text-2xl">{o.destination}</span>
+                    </div>
+                    <div className="mt-2 text-sm text-muted-foreground">
+                      Departs {fmtStamp(o.departureAt)}{o.returnAt ? ` · Returns ${fmtStamp(o.returnAt)}` : ""} · {o.transfers === 0 ? "Nonstop" : `${o.transfers} stop${o.transfers > 1 ? "s" : ""}`}
+                    </div>
+                  </div>
+                  <div className="border-t border-border pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0 md:text-right">
+                    <div className="text-xs text-muted-foreground">One adult · {scope} · provider currency</div>
+                    <div className="font-display text-3xl" data-testid={`text-real-price-${originalIndex}`}>{fmtCurrency(o.price, o.currency)}</div>
+                    <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap sm:items-center md:justify-end">
+                    <button type="button" onClick={() => continueVirtually(o)} className="min-h-11 rounded-full bg-teal-deep px-4 py-2 text-sm font-medium text-cream hover:brightness-110" data-testid={`button-virtual-reservation-${originalIndex}`}>
+                        Save as virtual reservation
+                      </button>
+                    <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center justify-center gap-1.5 text-sm underline underline-offset-4 text-teal-deep" data-testid={`link-provider-${originalIndex}`}>
+                        Go to provider <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
+                      </a>
+                    </div>
+                    <p className="mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground md:ml-auto">Local demo only: no airline contact, fare hold, real ticket, or payment.</p>
                   </div>
                 </div>
               </li>
-            ))}
+            );
+          })}
           </ul>
         </>
       ) : null}

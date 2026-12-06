@@ -87,7 +87,7 @@ export default function Trips() {
       {dialog}
       <p className="text-xs uppercase tracking-[0.3em] text-apricot">My trips</p>
       <h1 className="font-display text-5xl md:text-6xl mt-2">Your saved trips</h1>
-      <p className="text-muted-foreground mt-3 max-w-2xl">Trip records stay in this browser. A virtual fare reservation is a saved quote, not an airline booking or ticket.</p>
+      <p className="text-muted-foreground mt-3 max-w-2xl">Trip records stay in this browser. Provider quotes and Avela demo bookings are separate: a virtual reservation is only a saved quote, never an airline booking or ticket.</p>
 
       {loadError && (
         <div role="alert" className="mt-6 rounded-2xl border border-destructive bg-destructive/5 p-4 flex gap-3 text-sm">
@@ -130,14 +130,14 @@ export default function Trips() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="font-mono text-sm text-muted-foreground">Ref {b.reference}</div>
-                      {fareOffer && <p className="text-xs uppercase tracking-[0.18em] text-apricot mt-2">Virtual reservation</p>}
+                      {fareOffer && <p className="text-xs font-medium uppercase tracking-[0.18em] text-apricot mt-2" data-testid={`text-trip-type-${b.reference}`}>Local virtual reservation · provider quote</p>}
                       <h2 className="font-display text-3xl mt-1">{airportBy(origin)?.city ?? origin} to {airportBy(dest)?.city ?? dest}</h2>
                       <p className="text-muted-foreground text-sm mt-1">
-                        {fmtDate(fareOffer?.departureAt.slice(0, 10) ?? first?.date ?? b.search.depart)}{fareOffer?.returnAt ? ` to ${fmtDate(fareOffer.returnAt.slice(0, 10))}` : b.segments[1] ? ` to ${fmtDate(b.segments[1].flight.date)}` : ""} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {CABINS[b.cabin].label}
+                        {fmtDate(fareOffer?.departureAt.slice(0, 10) ?? first?.date ?? b.search.depart)}{fareOffer?.returnAt ? ` to ${fmtDate(fareOffer.returnAt.slice(0, 10))}` : b.segments[1] ? ` to ${fmtDate(b.segments[1].flight.date)}` : ""} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {fareOffer ? "Economy" : CABINS[b.cabin].label}
                       </p>
                     </div>
                     <span className={`rounded-full px-3 py-1 text-xs font-medium ${b.status === "cancelled" ? "bg-destructive/10 text-destructive" : "bg-teal-deep/10 text-teal-deep"}`} data-testid={`status-${b.reference}`}>
-                      {b.status === "cancelled" ? "Cancelled" : fareOffer ? "Virtual" : "Confirmed"}
+                      {b.status === "cancelled" ? "Cancelled locally" : fareOffer ? "Saved locally" : "Demo confirmed"}
                     </span>
                   </div>
                   <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -153,7 +153,10 @@ export default function Trips() {
                         <Trash2 className="h-4 w-4" /> Remove from device
                       </button>
                     )}
-                    <span className="ml-auto font-display text-2xl">{b.currency ? fmtCurrency(b.total, b.currency) : fmtMoney(b.total)}</span>
+                    <span className="ml-auto text-right" data-testid={`text-trip-total-${b.reference}`}>
+                      <span className="block font-display text-2xl">{b.currency ? fmtCurrency(b.total, b.currency) : fmtMoney(b.total)}</span>
+                      {fareOffer && <span className="block text-xs text-muted-foreground">provider amount · indicative</span>}
+                    </span>
                   </div>
                 </div>
               </li>
