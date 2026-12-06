@@ -173,6 +173,16 @@ export function addDays(s: string, n: number) {
   d.setDate(d.getDate() + n);
   return toYmd(d);
 }
+export function daysBetween(from: string, to: string) {
+  const start = parseYmd(from);
+  const end = parseYmd(to);
+  if (!start || !end) return 0;
+  return Math.round(
+    (Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) -
+      Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) /
+      86_400_000,
+  );
+}
 export const MAX_DAYS_AHEAD = 330;
 
 export const fmtTime = (min: number) => `${pad(Math.floor((min % 1440) / 60))}:${pad(min % 60)}`;

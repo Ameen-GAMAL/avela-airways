@@ -6,6 +6,7 @@ import {
   CABINS,
   MAX_DAYS_AHEAD,
   addDays,
+  daysBetween,
   serializeSearch,
   todayYmd,
   validateSearch,
@@ -72,7 +73,11 @@ export function SearchForm({ initial, compact = false, onSubmitted, mode = "real
   const set = <K extends keyof SearchParams>(k: K, v: SearchParams[K]) => {
     setP((prev) => {
       const next = { ...prev, [k]: v };
-      if (k === "depart" && next.trip === "return" && next.ret < (v as string)) next.ret = addDays(v as string, 7);
+      if (k === "depart" && next.trip === "return") {
+        const shiftedReturn = addDays(prev.ret, daysBetween(prev.depart, v as string));
+        next.ret = shiftedReturn > max ? max : shiftedReturn;
+        if (next.ret < (v as string)) next.ret = v as string;
+      }
       return next;
     });
     if (Object.keys(errors).length) setErrors({});

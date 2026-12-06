@@ -14,6 +14,7 @@ import {
   MAX_DAYS_AHEAD,
   addDays,
   airportBy,
+  daysBetween,
   farePrice,
   fmtDate,
   fmtMoney,
@@ -50,16 +51,19 @@ export default function Flights() {
     "Compare real cached fares from an external provider, or try the fictional Avela Airways booking demo.",
   );
 
-  // reset selections when the search itself changes route/pax/cabin
-  const key = `${p.from}${p.to}${p.adults}${p.children}${p.cabin}${p.trip}`;
-  const lastKey = useRef(key);
+  // Clear only the affected selections when the route or dates change.
+  const key = [p.from, p.to, p.adults, p.children, p.cabin, p.trip, mode].join("|");
+  const lastSearch = useRef({ key, depart: p.depart, ret: p.ret });
   useEffect(() => {
-    if (lastKey.current !== key) {
-      lastKey.current = key;
+    const previous = lastSearch.current;
+    if (previous.key !== key || previous.depart !== p.depart) {
       setOut(null);
       setRet(null);
+    } else if (previous.ret !== p.ret) {
+      setRet(null);
     }
-  }, [key]);
+    lastSearch.current = { key, depart: p.depart, ret: p.ret };
+  }, [key, p.depart, p.ret]);
 
   const leg: "out" | "ret" | "done" = !out ? "out" : p.trip === "return" && !ret ? "ret" : "done";
   const legDate = leg === "ret" ? p.ret : p.depart;
@@ -97,8 +101,12 @@ export default function Flights() {
     const next = { ...p };
     if (leg === "ret") next.ret = d;
     else {
+      const shift = daysBetween(p.depart, d);
       next.depart = d;
-      if (next.trip === "return" && next.ret < d) next.ret = addDays(d, 7);
+      if (next.trip === "return") {
+        const shiftedReturn = addDays(p.ret, shift);
+        next.ret = shiftedReturn > max ? max : shiftedReturn;
+      }
       setRet(null);
     }
     setLocation(`/flights?${withMode(serializeSearch(next), mode)}`, { replace: true });
@@ -120,6 +128,17 @@ export default function Flights() {
   const today = todayYmd();
   const max = addDays(today, MAX_DAYS_AHEAD);
   const strip = Array.from({ length: 7 }, (_, i) => addDays(legDate, i - 3));
+  const nextAvailable = useMemo(() => {
+    if (!valid || leg === "done" || flights.length > 0 || hiddenByFilter > 0) return null;
+    for (let offset = 1; offset <= 30; offset++) {
+      const date = addDays(legDate, offset);
+      if (date > max) break;
+      if (leg === "out" && p.trip === "return" && addDays(p.ret, daysBetween(p.depart, date)) > max) break;
+      const options = nonstop ? searchFlights(legFrom, legTo, date).filter((flight) => !flight.via) : searchFlights(legFrom, legTo, date);
+      if (options.length) return { date, count: options.length };
+    }
+    return null;
+  }, [valid, leg, flights.length, hiddenByFilter, legDate, legFrom, legTo, p.trip, p.depart, p.ret, nonstop, max]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-10 pb-40">
@@ -168,7 +187,7 @@ export default function Flights() {
         </div>
       ) : mode === "real" ? (
         <>
-          <RealFares p={p} />
+          <RealFares p={p} onEditSearch={() => { setEditing(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
           <div className="mt-10"><DestinationWeather airport={p.to} travelDates={[{ label: "Departure", date: p.depart }, ...(p.trip === "return" ? [{ label: "Return", date: p.ret }] : [])]} /></div>
         </>
       ) : (
@@ -236,7 +255,8 @@ export default function Flights() {
               <div className="mt-5 -mx-4 px-4 overflow-x-auto">
                 <div className="flex gap-2 min-w-max" role="group" aria-label="Choose a different date">
                   {strip.map((d) => {
-                    const disabled = d < today || d > max || (leg === "ret" && d < p.depart);
+                    const shiftedReturn = leg === "out" && p.trip === "return" ? addDays(p.ret, daysBetween(p.depart, d)) : p.ret;
+                    const disabled = d < today || d > max || (leg === "ret" && d < p.depart) || (leg === "out" && p.trip === "return" && shiftedReturn > max);
                     const list = disabled ? [] : searchFlights(legFrom, legTo, d);
                     const min = list.length ? Math.min(...list.map((f) => f.base)) : null;
                     const sel = d === legDate;
@@ -289,8 +309,14 @@ export default function Flights() {
                   </p>
                   {hiddenByFilter > 0 ? (
                     <button onClick={() => setNonstop(false)} className="mt-5 rounded-full bg-teal-deep text-cream px-5 py-2.5" data-testid="button-show-all">Show connecting flights</button>
+                  ) : nextAvailable ? (
+                    <button onClick={() => changeDate(nextAvailable.date)} className="mt-5 rounded-full bg-teal-deep text-cream px-5 py-2.5" data-testid="button-next-available">
+                      Go to {fmtDate(nextAvailable.date)} · {nextAvailable.count} flight{nextAvailable.count === 1 ? "" : "s"}
+                    </button>
                   ) : (
-                    <button onClick={() => changeDate(addDays(legDate, 1))} disabled={addDays(legDate, 1) > max} className="mt-5 rounded-full bg-teal-deep text-cream px-5 py-2.5 disabled:opacity-40" data-testid="button-next-day">Try the next day</button>
+                    <button onClick={() => { setEditing(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="mt-5 rounded-full bg-teal-deep text-cream px-5 py-2.5" data-testid="button-change-search">
+                      Change route or dates
+                    </button>
                   )}
                 </div>
               ) : (

@@ -8,54 +8,80 @@ import { fmtCurrency, fmtStamp, problemOf, withMode } from "@/lib/travel";
 import { saveFareDraft } from "@/lib/storage";
 import { RetryButton } from "./retry-button";
 
-export function RealFares({ p }: { p: SearchParams }) {
+type DateCandidate = { search: SearchParams; params: GetRealFaresParams };
+type DateSearchRange = "none" | "nearby" | "week";
+
+function dateCandidates(p: SearchParams, offsets: number[]): DateCandidate[] {
+  const today = todayYmd();
+  const latest = addDays(today, MAX_DAYS_AHEAD);
+  return offsets.flatMap((offset) => {
+    const depart = addDays(p.depart, offset);
+    const ret = p.trip === "return" ? addDays(p.ret, offset) : undefined;
+    if (depart < today || depart > latest || (ret && (ret < depart || ret > latest))) return [];
+    const search: SearchParams = { ...p, depart, ...(ret ? { ret } : {}) };
+    const params: GetRealFaresParams = {
+      from: p.from,
+      to: p.to,
+      depart,
+      ...(ret ? { ret } : {}),
+      adults: p.adults,
+      children: p.children,
+      cabin: p.cabin,
+    };
+    return [{ search, params }];
+  });
+}
+
+export function RealFares({ p, onEditSearch }: { p: SearchParams; onEditSearch: () => void }) {
   const [, setLocation] = useLocation();
   const params: GetRealFaresParams = { from: p.from, to: p.to, depart: p.depart, ...(p.trip === "return" ? { ret: p.ret } : {}), adults: p.adults, children: p.children, cabin: p.cabin };
   const key = JSON.stringify(params);
   const [requested, setRequested] = useState<string | null>(null);
-  const [nearbyRequestedKey, setNearbyRequestedKey] = useState<string | null>(null);
+  const [dateSearchKey, setDateSearchKey] = useState<string | null>(null);
+  const [dateSearchRange, setDateSearchRange] = useState<DateSearchRange>("none");
   const [saveError, setSaveError] = useState("");
-  const active = requested === key;
-  const q = useGetRealFares(params, { query: { enabled: active, retry: false, staleTime: 10 * 60_000, queryKey: getGetRealFaresQueryKey(params) } });
+  const q = useGetRealFares(params, { query: { enabled: requested === key, retry: false, staleTime: 10 * 60_000, queryKey: getGetRealFaresQueryKey(params) } });
+  type FareChoice = NonNullable<typeof q.data>["offers"][number];
+  const active = requested === key || q.data !== undefined;
   const supported = p.adults === 1 && p.children === 0 && p.cabin === "economy";
   const nearbyDates = useMemo(() => {
-    const today = todayYmd();
-    const latest = addDays(today, MAX_DAYS_AHEAD);
-    return [-3, -2, -1, 1, 2, 3].flatMap((offset) => {
-      const depart = addDays(p.depart, offset);
-      const ret = p.trip === "return" ? addDays(p.ret, offset) : undefined;
-      if (depart < today || depart > latest || (ret && (ret < depart || ret > latest))) return [];
-      const search: SearchParams = { ...p, depart, ...(ret ? { ret } : {}) };
-      const nearbyParams: GetRealFaresParams = {
-        from: p.from,
-        to: p.to,
-        depart,
-        ...(ret ? { ret } : {}),
-        adults: p.adults,
-        children: p.children,
-        cabin: p.cabin,
-      };
-      return [{ search, params: nearbyParams }];
-    });
+    return dateCandidates(p, [-3, -2, -1, 1, 2, 3]);
   }, [p.from, p.to, p.depart, p.ret, p.trip, p.adults, p.children, p.cabin]);
-  const nearbyQueries = useQueries({
-    queries: nearbyDates.map(({ params: nearbyParams }) => getGetRealFaresQueryOptions(nearbyParams, {
+  const widerDates = useMemo(() => dateCandidates(p, [-7, -6, -5, -4, 4, 5, 6, 7]), [p.from, p.to, p.depart, p.ret, p.trip, p.adults, p.children, p.cabin]);
+  const allDateCandidates = [...nearbyDates, ...widerDates];
+  const dateQueries = useQueries({
+    queries: allDateCandidates.map(({ params: dateParams }, index) => getGetRealFaresQueryOptions(dateParams, {
       query: {
-        enabled: supported && nearbyRequestedKey === key,
+        enabled: supported && dateSearchKey === key && (
+          dateSearchRange === "nearby"
+            ? index < nearbyDates.length
+            : dateSearchRange === "week" && index >= nearbyDates.length
+        ),
         retry: false,
         staleTime: 10 * 60_000,
       },
     })),
   });
-  const nearbyActive = supported && nearbyRequestedKey === key;
-  const checkingNearby = nearbyActive && nearbyQueries.some((result) => result.isFetching);
+  const nearbyQueries = dateQueries.slice(0, nearbyDates.length);
+  const widerQueries = dateQueries.slice(nearbyDates.length);
+  const searchActive = supported && dateSearchKey === key;
+  const nearbySearched = searchActive && dateSearchRange !== "none";
+  const widerSearched = searchActive && dateSearchRange === "week";
+  const checkingNearby = nearbySearched && dateSearchRange === "nearby" && nearbyQueries.some((result) => result.isFetching);
+  const checkingWider = widerSearched && widerQueries.some((result) => result.isFetching);
   const nearbyHasErrors = nearbyQueries.some((result) => result.isError);
-  const availableDates = nearbyDates.flatMap((candidate, index) => {
-    const offers = nearbyQueries[index]?.data?.offers ?? [];
-    if (!offers.length) return [];
-    const lowest = offers.reduce((best, offer) => offer.price < best.price ? offer : best);
-    return [{ ...candidate, lowest, offerCount: offers.length }];
-  });
+  const widerHasErrors = widerQueries.some((result) => result.isError);
+  const availableFor = (candidates: DateCandidate[], results: typeof dateQueries) =>
+    candidates.flatMap((candidate, index) => {
+      const offers = results[index]?.data?.offers ?? [];
+      if (!offers.length) return [];
+      const lowest = offers.reduce((best, offer) => offer.price < best.price ? offer : best);
+      return [{ candidate, lowest, offerCount: offers.length }];
+    });
+  const nearbyAvailable = availableFor(nearbyDates, nearbyQueries);
+  const widerAvailable = availableFor(widerDates, widerQueries);
+  const nearbyExhausted = nearbySearched && !checkingNearby && !nearbyHasErrors && nearbyAvailable.length === 0;
+  const widerExhausted = widerSearched && !checkingWider && !widerHasErrors && widerAvailable.length === 0;
   const problem = problemOf(q.error);
   const scope = p.trip === "return" ? "round trip" : "one way";
   const from = airportBy(p.from)?.city ?? p.from;
@@ -68,6 +94,40 @@ export function RealFares({ p }: { p: SearchParams }) {
     }
     setLocation("/booking");
   };
+  const selectDate = (candidate: DateCandidate) => {
+    setSaveError("");
+    setRequested(JSON.stringify(candidate.params));
+    setDateSearchKey(null);
+    setDateSearchRange("none");
+    setLocation(`/flights?${withMode(serializeSearch(candidate.search), "real")}`);
+  };
+  const switchToDemo = () => setLocation(`/flights?${withMode(serializeSearch(p), "demo")}`);
+  const renderDateOptions = (items: { candidate: DateCandidate; lowest: FareChoice; offerCount: number }[], testId: string) => (
+    <ul className="mt-3 grid gap-2 sm:grid-cols-2" data-testid={testId}>
+      {items.map(({ candidate, lowest, offerCount }) => (
+        <li key={JSON.stringify(candidate.params)}>
+          <button
+            type="button"
+            onClick={() => selectDate(candidate)}
+            className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-teal-deep/20 bg-background px-4 py-3 text-left transition-colors hover:border-teal-deep hover:bg-secondary"
+            data-testid={`button-nearby-date-${candidate.params.depart}`}
+          >
+            <span>
+              <span className="block font-medium">
+                {fmtDate(candidate.params.depart)}
+                {candidate.params.ret && ` – ${fmtDate(candidate.params.ret)}`}
+              </span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{offerCount} quote{offerCount === 1 ? "" : "s"}</span>
+            </span>
+            <span className="shrink-0 text-right">
+              <span className="block text-xs text-muted-foreground">from</span>
+              <span className="font-display text-xl">{fmtCurrency(lowest.price, lowest.currency)}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <section className="mt-8" aria-labelledby="real-h">
@@ -98,91 +158,100 @@ export function RealFares({ p }: { p: SearchParams }) {
           ) : (
             <p className="font-medium flex gap-2"><AlertTriangle className="h-5 w-5 text-destructive shrink-0" />{problem?.code === "rate_limit" ? "The fare provider asked us to wait a moment." : problem?.code === "unsupported_query" ? "The provider does not support this search." : "We could not reach the fare provider."}</p>
           )}
-          <p className="text-sm text-muted-foreground mt-1">{problem?.error ?? "Something went wrong on the way."} The Avela demo still works if you want to try booking a fictional ticket.</p>
+          <p className="text-sm text-muted-foreground mt-1">{problem?.error ?? "Something went wrong on the way."}</p>
           {problem?.code === "missing_credentials" && <p className="mt-3 text-sm text-muted-foreground">After the site owner adds the token in Replit Secrets and restarts the API, try again here.</p>}
           <RetryButton retryAfter={problem?.code === "missing_credentials" ? 0 : problem?.retryAfter ?? 0} onRetry={() => q.refetch()} testId="button-retry-fares" />
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={switchToDemo} className="min-h-11 rounded-full bg-teal-deep px-4 py-2 text-sm text-cream" data-testid="button-error-to-demo">Continue with Avela demo</button>
+            <button type="button" onClick={onEditSearch} className="min-h-11 rounded-full border border-teal-deep px-4 py-2 text-sm" data-testid="button-error-edit-search">Change route or dates</button>
+          </div>
         </div>
       ) : q.data && q.data.offers.length === 0 ? (
         <div className="mt-6 rounded-[1.5rem] border border-dashed border-input bg-card/60 p-8 text-center" data-testid="status-fares-empty">
           <SearchX className="h-9 w-9 mx-auto text-apricot" aria-hidden="true" />
           <h2 className="font-display text-2xl mt-3">No cached quotes for these dates</h2>
-          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">The provider has nothing recent for this route. Try other dates, or check later.</p>
+          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">No recent fare quotes were found for this route and date.</p>
           <p className="text-xs text-muted-foreground mt-3">Source {q.data.source}, checked {fmtStamp(q.data.retrievedAt)}.</p>
-          {nearbyDates.length > 0 && (
-            <div className="mt-5">
-              {!nearbyActive ? (
-                <>
-                  <p className="text-sm text-foreground/80">Check up to six dates within three days, keeping your trip length the same.</p>
-                  <button
-                    type="button"
-                    onClick={() => setNearbyRequestedKey(key)}
-                    className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-teal-deep px-5 py-2.5 text-sm font-medium text-cream transition-colors hover:brightness-110"
-                    data-testid="button-find-nearby-fares"
-                  >
-                    <CalendarDays className="h-4 w-4" aria-hidden="true" />
-                    Find nearby dates with fares
-                  </button>
-                </>
-              ) : (
-                <div className="mt-4 border-t border-border/70 pt-4 text-left" aria-busy={checkingNearby} data-testid="nearby-fares-results">
-                  <h3 className="font-display text-xl">Nearby dates with cached quotes</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Indicative provider quotes only; prices and availability can change.</p>
-                  {checkingNearby && (
-                    <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status" data-testid="status-nearby-fares-loading">
-                      <LoaderCircle className="h-4 w-4 animate-spin text-teal-deep" aria-hidden="true" />
-                      Checking nearby dates…
-                    </p>
-                  )}
-                  {availableDates.length > 0 && (
-                    <ul className="mt-3 grid gap-2 sm:grid-cols-2" data-testid="list-nearby-fares">
-                      {availableDates.map((candidate) => (
-                        <li key={JSON.stringify(candidate.params)}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSaveError("");
-                              setRequested(JSON.stringify(candidate.params));
-                              setNearbyRequestedKey(null);
-                              setLocation(`/flights?${withMode(serializeSearch(candidate.search), "real")}`);
-                            }}
-                            className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-teal-deep/20 bg-background px-4 py-3 text-left transition-colors hover:border-teal-deep hover:bg-secondary"
-                            data-testid={`button-nearby-date-${candidate.params.depart}`}
-                          >
-                            <span>
-                              <span className="block font-medium">
-                                {fmtDate(candidate.params.depart)}
-                                {candidate.params.ret && ` – ${fmtDate(candidate.params.ret)}`}
-                              </span>
-                              <span className="mt-0.5 block text-xs text-muted-foreground">{candidate.offerCount} quote{candidate.offerCount === 1 ? "" : "s"}</span>
-                            </span>
-                            <span className="shrink-0 text-right">
-                              <span className="block text-xs text-muted-foreground">from</span>
-                              <span className="font-display text-xl">{fmtCurrency(candidate.lowest.price, candidate.lowest.currency)}</span>
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {!checkingNearby && availableDates.length === 0 && !nearbyHasErrors && (
-                    <p className="mt-4 text-sm text-muted-foreground" role="status">No cached quotes were found within three days of your chosen date. Try later or edit your search.</p>
-                  )}
-                  {!checkingNearby && nearbyHasErrors && (
-                    <div className="mt-4" role="status">
-                      <p className="text-sm text-muted-foreground">
-                        {availableDates.length > 0 ? "Some nearby dates could not be checked." : "We could not check nearby dates right now."}
-                      </p>
-                      <RetryButton
-                        retryAfter={0}
-                        onRetry={() => Promise.all(nearbyQueries.map((result) => result.refetch()))}
-                        testId="button-retry-nearby-fares"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
+          <div className="mt-5 border-t border-border/70 pt-4">
+            {nearbyDates.length > 0 && !nearbySearched && (
+              <>
+                <p className="text-sm text-foreground/80">Check dates up to three days either side.</p>
+                <button
+                  type="button"
+                  onClick={() => { setDateSearchKey(key); setDateSearchRange("nearby"); }}
+                  className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-teal-deep px-5 py-2.5 text-sm font-medium text-cream transition-colors hover:brightness-110"
+                  data-testid="button-find-nearby-fares"
+                >
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  Find nearby dates
+                </button>
+              </>
+            )}
+            {nearbySearched && (
+              <div className="mt-3 text-left" aria-busy={checkingNearby} data-testid="nearby-fares-results">
+                <h3 className="font-display text-xl">Dates within three days</h3>
+                {checkingNearby && (
+                  <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status" data-testid="status-nearby-fares-loading">
+                    <LoaderCircle className="h-4 w-4 animate-spin text-teal-deep" aria-hidden="true" />
+                    Checking dates…
+                  </p>
+                )}
+                {nearbyAvailable.length > 0 && renderDateOptions(nearbyAvailable, "list-nearby-fares")}
+                {nearbyExhausted && <p className="mt-3 text-sm text-muted-foreground" role="status">No quotes were found within three days.</p>}
+                {!checkingNearby && nearbyHasErrors && (
+                  <div className="mt-3" role="status">
+                    <p className="text-sm text-muted-foreground">{nearbyAvailable.length ? "Some dates could not be checked." : "Nearby dates could not be checked."}</p>
+                    <RetryButton
+                      retryAfter={Math.max(0, ...nearbyQueries.filter((result) => result.isError).map((result) => problemOf(result.error)?.retryAfter ?? 0))}
+                      onRetry={() => Promise.all(nearbyQueries.filter((result) => result.isError).map((result) => result.refetch()))}
+                      testId="button-retry-nearby-fares"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            {nearbyExhausted && widerDates.length > 0 && !widerSearched && (
+              <div className="mt-4">
+                <p className="text-sm text-foreground/80">Try dates four to seven days farther away.</p>
+                <button
+                  type="button"
+                  onClick={() => setDateSearchRange("week")}
+                  className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-teal-deep px-5 py-2.5 text-sm font-medium text-teal-deep transition-colors hover:bg-secondary"
+                  data-testid="button-find-wider-fares"
+                >
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  Search a wider date range
+                </button>
+              </div>
+            )}
+            {widerSearched && (
+              <div className="mt-4 border-t border-border/70 pt-4 text-left" aria-busy={checkingWider} data-testid="wider-fares-results">
+                <h3 className="font-display text-xl">Dates four to seven days away</h3>
+                {checkingWider && (
+                  <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status" data-testid="status-wider-fares-loading">
+                    <LoaderCircle className="h-4 w-4 animate-spin text-teal-deep" aria-hidden="true" />
+                    Checking more dates…
+                  </p>
+                )}
+                {widerAvailable.length > 0 && renderDateOptions(widerAvailable, "list-wider-fares")}
+                {widerExhausted && <p className="mt-3 text-sm text-muted-foreground" role="status">No quotes were found in this wider date range.</p>}
+                {!checkingWider && widerHasErrors && (
+                  <div className="mt-3" role="status">
+                    <p className="text-sm text-muted-foreground">{widerAvailable.length ? "Some dates could not be checked." : "The wider date search could not be completed."}</p>
+                    <RetryButton
+                      retryAfter={Math.max(0, ...widerQueries.filter((result) => result.isError).map((result) => problemOf(result.error)?.retryAfter ?? 0))}
+                      onRetry={() => Promise.all(widerQueries.filter((result) => result.isError).map((result) => result.refetch()))}
+                      testId="button-retry-wider-fares"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="mt-5 flex flex-wrap justify-center gap-2 border-t border-border/70 pt-4">
+              <button type="button" onClick={onEditSearch} className="min-h-11 rounded-full border border-teal-deep px-4 py-2 text-sm" data-testid="button-empty-edit-search">Change route or dates</button>
+              <button type="button" onClick={switchToDemo} className="min-h-11 rounded-full bg-teal-deep px-4 py-2 text-sm text-cream" data-testid="button-empty-to-demo">Continue with Avela demo</button>
             </div>
-          )}
+          </div>
         </div>
       ) : q.data ? (
         <>
