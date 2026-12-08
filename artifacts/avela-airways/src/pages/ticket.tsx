@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link, useParams, useSearch } from "wouter";
-import { ArrowLeft, CheckCircle2, Printer, SearchX, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, PlaneTakeoff, Printer, SearchX, XCircle } from "lucide-react";
 import { Logo } from "@/components/layout";
 import { usePageMeta } from "@/lib/meta";
 import { useBookings, type Booking, type Passenger } from "@/lib/storage";
@@ -104,6 +104,96 @@ function Pass({ b, p, pi, seg, si }: { b: Booking; p: Passenger; pi: number; seg
   );
 }
 
+function VirtualFarePass({ b }: { b: Booking }) {
+  const offer = b.fareOffer;
+  if (!offer) return null;
+
+  const first = b.passengers[0];
+  const passengerName = first
+    ? `${first.title} ${first.first} ${first.last}`.trim()
+    : `${b.passengers.length} traveller${b.passengers.length === 1 ? "" : "s"}`;
+  const origin = airportBy(offer.origin)?.city ?? offer.origin;
+  const destination = airportBy(offer.destination)?.city ?? offer.destination;
+  const stops = offer.transfers === 0 ? "Nonstop" : `${offer.transfers} stop${offer.transfers === 1 ? "" : "s"}`;
+  const details: [string, string][] = [
+    ["Passenger", passengerName],
+    ["Provider", offer.airlineName],
+    ["Flight", `${offer.airlineCode} ${offer.flightNumber}`],
+    ["Departs", fmtStamp(offer.departureAt)],
+    ...(offer.returnAt ? [["Returns", fmtStamp(offer.returnAt)] as [string, string]] : []),
+    ["Stops", stops],
+    ["Cabin", CABINS[b.cabin].label],
+  ];
+
+  return (
+    <section
+      aria-labelledby="virtual-itinerary-title"
+      aria-label={`Saved virtual fare quote from ${origin} to ${destination}`}
+      className="print-break overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-xl shadow-teal-deep/10"
+      data-testid="card-virtual-fare-ticket"
+    >
+      <div className="grid min-w-0 md:grid-cols-[minmax(0,1fr)_15rem]">
+        <div className="min-w-0 p-5 sm:p-7">
+          <div className="flex items-center justify-between gap-4">
+            <Logo />
+            <span className="text-right text-[0.65rem] uppercase tracking-[0.2em] text-muted-foreground">Saved provider quote</span>
+          </div>
+
+          <div className="mt-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:gap-4">
+            <div className="min-w-0">
+              <div className="font-display text-4xl leading-none text-teal-deep sm:text-6xl" data-testid="text-virtual-origin-code">{offer.origin}</div>
+              <div className="mt-1 text-sm text-muted-foreground">{origin}</div>
+            </div>
+            <div className="pb-5 text-center text-xs text-muted-foreground" aria-hidden="true">
+              <div className="mb-1 flex items-center gap-1.5">
+                <span className="h-px w-5 border-t border-dashed border-apricot sm:w-8" />
+                <PlaneTakeoff className="h-4 w-4 text-apricot" />
+                <span className="h-px w-5 border-t border-dashed border-apricot sm:w-8" />
+              </div>
+              {stops}
+            </div>
+            <div className="min-w-0 text-right">
+              <div className="font-display text-4xl leading-none text-teal-deep sm:text-6xl" data-testid="text-virtual-destination-code">{offer.destination}</div>
+              <div className="mt-1 text-sm text-muted-foreground">{destination}</div>
+            </div>
+          </div>
+
+          <dl className="mt-7 grid grid-cols-2 gap-x-4 gap-y-5 text-sm sm:grid-cols-4 sm:gap-x-6">
+            {details.map(([label, value]) => (
+              <div key={label} className={label === "Passenger" ? "col-span-2" : ""} data-testid={`detail-virtual-${label.toLowerCase()}`}>
+                <dt className="text-[0.65rem] uppercase tracking-[0.18em] text-muted-foreground">{label}</dt>
+                <dd className="mt-0.5 break-words font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <aside className="relative flex min-w-0 flex-col justify-between gap-6 bg-teal-deep p-6 text-cream sm:p-7">
+          <div className="absolute -left-[9px] top-0 bottom-0 hidden w-[18px] perforation md:block" aria-hidden="true" />
+          <div className="absolute -top-[9px] left-0 right-0 h-[18px] md:hidden" style={{ backgroundImage: "radial-gradient(circle, hsl(var(--background)) 6px, transparent 6.5px)", backgroundSize: "18px 100%" }} aria-hidden="true" />
+          <div className="relative">
+            <p className="text-[0.65rem] uppercase tracking-[0.2em] text-apricot">Virtual reservation</p>
+            <h2 id="virtual-itinerary-title" className="mt-2 font-display text-3xl">{offer.origin} <span className="text-apricot">to</span> {offer.destination}</h2>
+            <p className="mt-2 text-sm text-cream/75">{passengerName}</p>
+            <p className="mt-4 text-xs uppercase tracking-[0.18em] text-cream/60">{b.status === "cancelled" ? "Cancelled locally" : "Saved quote"}</p>
+          </div>
+          <div className="relative border-t border-cream/20 pt-4">
+            <p className="text-[0.65rem] uppercase tracking-[0.2em] text-cream/65">Indicative fare</p>
+            <p className="mt-1 font-display text-3xl" data-testid="text-virtual-fare-amount">{fmtCurrency(offer.price, offer.currency)}</p>
+            <p className="mt-4 text-[0.65rem] uppercase tracking-[0.18em] text-cream/60">Avela reference</p>
+            <p className="mt-1 font-mono text-sm tracking-[0.16em]" data-testid="text-virtual-fare-reference">{b.reference}</p>
+          </div>
+        </aside>
+      </div>
+
+      <div className="border-t border-border p-5 sm:p-7">
+        <p className="rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" data-testid="notice-saved-virtual">Virtual reservation, saved in this browser only. This page is a saved quote summary—not a ticket or boarding pass. The airline has not been contacted, the fare is not held, and no payment was taken.</p>
+        <a href={offer.url} target="_blank" rel="noopener noreferrer nofollow" className="no-print mt-4 inline-flex min-h-11 items-center text-sm text-teal-deep underline underline-offset-4" data-testid="link-current-provider-offer">Check the current offer with the provider</a>
+      </div>
+    </section>
+  );
+}
+
 export default function TicketPage() {
   const { reference = "" } = useParams<{ reference: string }>();
   const qs = useSearch();
@@ -163,23 +253,7 @@ export default function TicketPage() {
       </div>
       <div className="mt-10 space-y-12">
         {b.source === "real-fare" && b.fareOffer ? (
-          <section aria-labelledby="virtual-itinerary-title" className="overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-sm shadow-teal-deep/5">
-            <div className="bg-teal-deep px-6 py-5 text-cream sm:px-8">
-              <p className="text-xs uppercase tracking-[0.24em] text-apricot">Saved fare quote</p>
-              <h2 id="virtual-itinerary-title" className="font-display text-3xl mt-2">{b.fareOffer.airlineName} · {b.fareOffer.flightNumber}</h2>
-              <p className="font-display text-2xl mt-4">{airportBy(b.fareOffer.origin)?.city ?? b.fareOffer.origin} <span className="text-apricot">to</span> {airportBy(b.fareOffer.destination)?.city ?? b.fareOffer.destination}</p>
-            </div>
-            <div className="p-6 sm:p-8">
-              <dl className="grid gap-4 sm:grid-cols-2 text-sm">
-                <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Departs</dt><dd className="mt-1 font-medium">{fmtStamp(b.fareOffer.departureAt)}</dd></div>
-                {b.fareOffer.returnAt && <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Returns</dt><dd className="mt-1 font-medium">{fmtStamp(b.fareOffer.returnAt)}</dd></div>}
-                <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Stops</dt><dd className="mt-1 font-medium">{b.fareOffer.transfers === 0 ? "Nonstop" : `${b.fareOffer.transfers} stop${b.fareOffer.transfers === 1 ? "" : "s"}`}</dd></div>
-                <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Indicative fare</dt><dd className="mt-1 font-display text-2xl">{fmtCurrency(b.fareOffer.price, b.fareOffer.currency)}</dd></div>
-              </dl>
-              <p className="mt-6 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" data-testid="notice-saved-virtual">Virtual reservation, saved in this browser only. This page is a saved quote summary—not a ticket or boarding pass. The airline has not been contacted, the fare is not held, and no payment was taken.</p>
-              <a href={b.fareOffer.url} target="_blank" rel="noopener noreferrer nofollow" className="no-print mt-4 inline-flex min-h-11 items-center text-sm text-teal-deep underline underline-offset-4" data-testid="link-current-provider-offer">Check the current offer with the provider</a>
-            </div>
-          </section>
+          <VirtualFarePass b={b} />
         ) : b.segments.map((seg, si) => (
           <section key={si} aria-labelledby={`seg-${si}`}>
             <h2 id={`seg-${si}`} className="font-display text-2xl mb-4">
