@@ -69,6 +69,14 @@ export default defineConfig({
     strictPort: true,
     host: '0.0.0.0',
     allowedHosts: true,
+    proxy: process.env.LOCAL_API_PROXY === '1'
+      ? {
+          '/api': {
+            target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8080',
+            changeOrigin: true,
+          },
+        }
+      : undefined,
     fs: {
       strict: true,
     },

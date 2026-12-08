@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "lWZRLvDn4ZfVh4lt2ifXN"
+uri = "file://generated-artifacts/avela-airways-local.zip"
+type = "unspecified"
+title = "Avela Airways local project ZIP"
+description = "Source workspace, pnpm lockfile, public app images, and local setup guide. Credentials, uploaded reference screenshots, dependencies, and build outputs are excluded."
+logical_id = "3a94df50-b08d-4a8a-95f0-cb8e7db5ea2c"
+content_hash = "sha256:23ea20bf8e451962fe6b7ada1b2ff7e7c57bae86c5fd1d6750f9df12613bae29"
+size = 1839344
+mtime_ms = 1796762651836
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:1bd391bc-75e9-460c-b658-bb2eae9db08b/3a94df50-b08d-4a8a-95f0-cb8e7db5ea2c/496c84d1-ec03-4fe2-a8d0-769a2061f6b7"
+storage_version_token = "1796762710819508"
+content_type = "application/octet-stream"
