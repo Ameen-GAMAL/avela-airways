@@ -85,9 +85,12 @@ export default function Trips() {
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-12">
       {dialog}
-      <p className="text-xs uppercase tracking-[0.3em] text-apricot">My trips</p>
-      <h1 className="font-display text-5xl md:text-6xl mt-2">Your saved trips</h1>
-      <p className="text-muted-foreground mt-3 max-w-2xl">Trip records stay in this browser. Provider quotes and Avela demo bookings are separate: a virtual reservation is only a saved quote, never an airline booking or ticket.</p>
+      <header className="relative overflow-hidden rounded-[1.75rem] bg-teal-deep px-5 py-7 text-cream sm:px-8 sm:py-9">
+        <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full border border-cream/10" aria-hidden="true" />
+        <p className="relative text-xs uppercase tracking-[0.3em] text-apricot">My trips</p>
+        <h1 className="relative font-display text-4xl sm:text-5xl md:text-6xl mt-2">Your saved trips</h1>
+        <p className="relative text-cream/75 mt-3 max-w-2xl">Trip records stay in this browser. Provider quotes and Avela demo bookings are separate: a virtual reservation is only a saved quote, never an airline booking or ticket.</p>
+      </header>
 
       {loadError && (
         <div role="alert" className="mt-6 rounded-2xl border border-destructive bg-destructive/5 p-4 flex gap-3 text-sm">
@@ -122,7 +125,7 @@ export default function Trips() {
             const dest = fareOffer?.destination ?? first?.to ?? b.search.to;
             const pic = destImg[dest];
             return (
-              <li key={b.reference} className={`rounded-[1.75rem] border border-border bg-card overflow-hidden grid md:grid-cols-[14rem_1fr] rise ${b.status === "cancelled" ? "opacity-75" : ""}`} data-testid={`card-trip-${b.reference}`}>
+               <li key={b.reference} className={`rounded-[1.75rem] border border-border bg-card overflow-hidden grid md:grid-cols-[14rem_1fr] shadow-sm shadow-teal-deep/5 rise ${b.status === "cancelled" ? "opacity-75" : ""}`} data-testid={`card-trip-${b.reference}`}>
                 <div className="relative min-h-[140px] bg-teal-deep">
                   {pic ? <img src={img(pic)} alt="" className={`absolute inset-0 h-full w-full object-cover ${b.status === "cancelled" ? "grayscale" : ""}`} /> : <div className="absolute inset-0 grid place-items-center font-display text-6xl text-cream/90">{dest}</div>}
                 </div>

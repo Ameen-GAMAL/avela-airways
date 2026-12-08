@@ -151,11 +151,11 @@ export default function Booking() {
   const a11y = (k: string) => ({ id: k, "aria-invalid": !!errors[k], "aria-describedby": errors[k] ? `${k}-err` : undefined, className: `${inputCls} ${errors[k] ? "border-destructive" : "border-input"}` });
 
   const summary = (
-    <aside className="lg:sticky lg:top-24 rounded-[1.5rem] bg-teal-deep text-cream p-6 h-fit">
+        <aside className="lg:sticky lg:top-24 rounded-[1.5rem] bg-teal-deep text-cream p-6 h-fit shadow-lg shadow-teal-deep/10">
       <h2 className="font-display text-2xl">Your trip</h2>
       <div className="mt-4 space-y-4">
         {fareOffer ? (
-          <div className="rounded-xl border border-cream/15 bg-cream/5 p-4 text-sm">
+          <div className="rounded-xl border border-cream/15 bg-cream/5 p-4 text-sm" data-testid="card-booking-provider-quote">
             <div className="text-apricot text-xs uppercase tracking-[0.18em]">Selected provider fare</div>
             <div className="mt-1 font-medium">{fareOffer.airlineName} · {fareOffer.flightNumber}</div>
             <div className="mt-1">{airportBy(fareOffer.origin)?.city ?? fareOffer.origin} to {airportBy(fareOffer.destination)?.city ?? fareOffer.destination}</div>
@@ -182,10 +182,10 @@ export default function Booking() {
       <button onClick={() => (step === "review" ? setStep("pax") : history.back())} className="min-h-11 text-sm flex items-center gap-1.5 hover:text-apricot" data-testid="button-back">
         <ArrowLeft className="h-4 w-4" /> {step === "review" ? "Edit travellers" : "Back to flights"}
       </button>
-      <ol className="mt-5 flex gap-2 text-sm" aria-label="Booking progress">
-        <li className="px-3 py-1.5 rounded-full text-teal-deep">Flights chosen</li>
-        <li aria-current={step === "pax" ? "step" : undefined} className={`px-3 py-1.5 rounded-full ${step === "pax" ? "bg-card border border-teal-deep font-medium" : "text-teal-deep"}`}>Travellers</li>
-        <li aria-current={step === "review" ? "step" : undefined} className={`px-3 py-1.5 rounded-full ${step === "review" ? "bg-card border border-teal-deep font-medium" : "text-muted-foreground"}`}>Review</li>
+      <ol className="mt-5 flex flex-wrap gap-2 text-sm" aria-label="Booking progress">
+        <li className="flex items-center gap-2 rounded-full border border-teal-deep/15 bg-teal-deep/5 px-3 py-1.5 text-teal-deep"><span className="grid h-5 w-5 place-items-center rounded-full bg-teal-deep text-cream text-xs">1</span>Flights chosen</li>
+        <li aria-current={step === "pax" ? "step" : undefined} className={`flex items-center gap-2 rounded-full px-3 py-1.5 ${step === "pax" ? "border border-teal-deep bg-card font-medium text-teal-deep" : "text-teal-deep"}`}><span className={`grid h-5 w-5 place-items-center rounded-full text-xs ${step === "pax" ? "bg-apricot text-teal-ink" : "bg-teal-deep/10"}`}>2</span>Travellers</li>
+        <li aria-current={step === "review" ? "step" : undefined} className={`flex items-center gap-2 rounded-full px-3 py-1.5 ${step === "review" ? "border border-teal-deep bg-card font-medium text-teal-deep" : "text-muted-foreground"}`}><span className={`grid h-5 w-5 place-items-center rounded-full text-xs ${step === "review" ? "bg-apricot text-teal-ink" : "bg-muted"}`}>3</span>Review</li>
       </ol>
 
       <div className="mt-6 grid lg:grid-cols-[1fr_22rem] gap-8 items-start">

@@ -156,15 +156,17 @@ export function RealFares({ p, onEditSearch }: { p: SearchParams; onEditSearch: 
 
   return (
     <section className="mt-8" aria-labelledby="real-h">
-      <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div className="relative overflow-hidden rounded-[1.75rem] bg-teal-deep px-5 py-6 text-cream sm:px-7 sm:py-8 grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
+          <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full border border-cream/10" aria-hidden="true" />
+          <div className="pointer-events-none absolute -right-2 -top-8 h-40 w-40 rounded-full border border-cream/10" aria-hidden="true" />
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.24em] text-teal-deep" data-testid="text-fare-source-kicker">External provider quotes</p>
+          <p className="text-xs font-medium uppercase tracking-[0.24em] text-apricot" data-testid="text-fare-source-kicker">External provider quotes</p>
           <h1 id="real-h" className="font-display text-3xl sm:text-4xl mt-2">Real fares, {from} to {to}</h1>
-          <p className="text-muted-foreground mt-2 max-w-2xl">Cached quotes for real airlines, passed through exactly as the provider returned them. Avela does not sell or guarantee these fares.</p>
+          <p className="text-cream/75 mt-2 max-w-2xl">Cached quotes for real airlines, passed through exactly as the provider returned them. Avela does not sell or guarantee these fares.</p>
         </div>
-        <div className="rounded-2xl border border-apricot/50 bg-apricot/10 px-4 py-3 text-sm lg:max-w-xs" data-testid="notice-virtual-reservation">
-          <p className="font-medium text-teal-ink">Want to try the Avela flow?</p>
-          <p className="mt-1 text-muted-foreground">A virtual reservation is saved in this browser only. It does not contact the airline, hold a fare, issue a real ticket, or take payment.</p>
+        <div className="relative rounded-2xl border border-cream/20 bg-cream/10 px-4 py-3 text-sm backdrop-blur-sm lg:max-w-xs" data-testid="notice-virtual-reservation">
+          <p className="font-medium text-apricot">Want to try the Avela flow?</p>
+          <p className="mt-1 text-cream/75">A virtual reservation is saved in this browser only. It does not contact the airline, hold a fare, issue a real ticket, or take payment.</p>
         </div>
       </div>
 
@@ -323,14 +325,14 @@ export function RealFares({ p, onEditSearch }: { p: SearchParams; onEditSearch: 
             {sortedOffers.map(({ offer: o, originalIndex }, i) => {
               const isLowest = o.price === lowestByCurrency.get(o.currency.toUpperCase());
               return (
-              <li key={`${o.airlineCode}${o.flightNumber}${o.departureAt}${originalIndex}`} className="rounded-[1.5rem] border border-border bg-card overflow-hidden rise" style={{ animationDelay: `${i * 40}ms`, animationDuration: ".4s" }} data-testid={`card-real-fare-${originalIndex}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-sand/35 px-5 py-3">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-deep">
-                    <span className="h-2 w-2 rounded-full bg-teal-deep" aria-hidden="true" /> Provider quote
+              <li key={`${o.airlineCode}${o.flightNumber}${o.departureAt}${originalIndex}`} className="rounded-[1.5rem] border border-border bg-card overflow-hidden shadow-sm shadow-teal-deep/5 rise" style={{ animationDelay: `${i * 40}ms`, animationDuration: ".4s" }} data-testid={`card-real-fare-${originalIndex}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-teal-deep px-5 py-3 text-cream">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-cream">
+                    <span className="h-2 w-2 rounded-full bg-apricot" aria-hidden="true" /> Provider quote
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
-                    {isLowest && <span className="rounded-full bg-apricot/20 px-2.5 py-1 text-xs font-medium text-teal-ink" data-testid={`badge-lowest-fare-${originalIndex}`}>Lowest shown · {o.currency.toUpperCase()}</span>}
-                    <span className="text-xs text-muted-foreground">Indicative · not a booking</span>
+                    {isLowest && <span className="rounded-full bg-apricot px-2.5 py-1 text-xs font-medium text-teal-ink" data-testid={`badge-lowest-fare-${originalIndex}`}>Lowest shown · {o.currency.toUpperCase()}</span>}
+                    <span className="text-xs text-cream/70">Indicative · not a booking</span>
                   </div>
                 </div>
                 <div className="grid gap-5 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">

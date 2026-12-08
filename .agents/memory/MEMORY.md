@@ -3,3 +3,4 @@
 - [AI travel data flow](ai-travel-data-flow.md) — The server fetches and validates travel API results, then passes them to the model for explanation.
 - [FAQ response caching](faq-response-caching.md) — Use a deterministic allowlist of FAQ intents; map known paraphrases to canonical IDs without a second model call.
 - [OpenRouter paid fallback](openrouter-paid-fallback.md) — Never spend on cached FAQ hits; use paid models only after free failures and keep total spend under $100.
+- [Real-fare visual consistency](real-fare-visual-consistency.md) — Match the Avela demo's visual system throughout the real-fare journey without implying a provider quote is a ticket.

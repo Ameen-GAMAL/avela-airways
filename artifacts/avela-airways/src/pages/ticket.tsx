@@ -163,18 +163,22 @@ export default function TicketPage() {
       </div>
       <div className="mt-10 space-y-12">
         {b.source === "real-fare" && b.fareOffer ? (
-          <section aria-labelledby="virtual-itinerary-title" className="rounded-[1.75rem] border border-border bg-card p-6 sm:p-8">
-            <p className="text-xs uppercase tracking-[0.24em] text-apricot">Saved fare quote</p>
-            <h2 id="virtual-itinerary-title" className="font-display text-3xl mt-2">{b.fareOffer.airlineName} · {b.fareOffer.flightNumber}</h2>
-            <p className="font-display text-2xl mt-4">{airportBy(b.fareOffer.origin)?.city ?? b.fareOffer.origin} <span className="text-apricot">to</span> {airportBy(b.fareOffer.destination)?.city ?? b.fareOffer.destination}</p>
-            <dl className="mt-5 grid gap-4 sm:grid-cols-2 text-sm">
-              <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Departs</dt><dd className="mt-1 font-medium">{fmtStamp(b.fareOffer.departureAt)}</dd></div>
-              {b.fareOffer.returnAt && <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Returns</dt><dd className="mt-1 font-medium">{fmtStamp(b.fareOffer.returnAt)}</dd></div>}
-              <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Stops</dt><dd className="mt-1 font-medium">{b.fareOffer.transfers === 0 ? "Nonstop" : `${b.fareOffer.transfers} stop${b.fareOffer.transfers === 1 ? "" : "s"}`}</dd></div>
-              <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Indicative fare</dt><dd className="mt-1 font-display text-2xl">{fmtCurrency(b.fareOffer.price, b.fareOffer.currency)}</dd></div>
-            </dl>
-            <p className="mt-6 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" data-testid="notice-saved-virtual">Virtual reservation, saved in this browser only. This page is a saved quote summary—not a ticket or boarding pass. The airline has not been contacted, the fare is not held, and no payment was taken.</p>
-            <a href={b.fareOffer.url} target="_blank" rel="noopener noreferrer nofollow" className="no-print mt-4 inline-flex text-sm text-teal-deep underline underline-offset-4">Check the current offer with the provider</a>
+          <section aria-labelledby="virtual-itinerary-title" className="overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-sm shadow-teal-deep/5">
+            <div className="bg-teal-deep px-6 py-5 text-cream sm:px-8">
+              <p className="text-xs uppercase tracking-[0.24em] text-apricot">Saved fare quote</p>
+              <h2 id="virtual-itinerary-title" className="font-display text-3xl mt-2">{b.fareOffer.airlineName} · {b.fareOffer.flightNumber}</h2>
+              <p className="font-display text-2xl mt-4">{airportBy(b.fareOffer.origin)?.city ?? b.fareOffer.origin} <span className="text-apricot">to</span> {airportBy(b.fareOffer.destination)?.city ?? b.fareOffer.destination}</p>
+            </div>
+            <div className="p-6 sm:p-8">
+              <dl className="grid gap-4 sm:grid-cols-2 text-sm">
+                <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Departs</dt><dd className="mt-1 font-medium">{fmtStamp(b.fareOffer.departureAt)}</dd></div>
+                {b.fareOffer.returnAt && <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Returns</dt><dd className="mt-1 font-medium">{fmtStamp(b.fareOffer.returnAt)}</dd></div>}
+                <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Stops</dt><dd className="mt-1 font-medium">{b.fareOffer.transfers === 0 ? "Nonstop" : `${b.fareOffer.transfers} stop${b.fareOffer.transfers === 1 ? "" : "s"}`}</dd></div>
+                <div><dt className="text-xs uppercase tracking-wider text-muted-foreground">Indicative fare</dt><dd className="mt-1 font-display text-2xl">{fmtCurrency(b.fareOffer.price, b.fareOffer.currency)}</dd></div>
+              </dl>
+              <p className="mt-6 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" data-testid="notice-saved-virtual">Virtual reservation, saved in this browser only. This page is a saved quote summary—not a ticket or boarding pass. The airline has not been contacted, the fare is not held, and no payment was taken.</p>
+              <a href={b.fareOffer.url} target="_blank" rel="noopener noreferrer nofollow" className="no-print mt-4 inline-flex min-h-11 items-center text-sm text-teal-deep underline underline-offset-4" data-testid="link-current-provider-offer">Check the current offer with the provider</a>
+            </div>
           </section>
         ) : b.segments.map((seg, si) => (
           <section key={si} aria-labelledby={`seg-${si}`}>
