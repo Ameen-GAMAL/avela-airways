@@ -295,6 +295,7 @@ test("connects real fare offers to browser-only virtual reservations", async () 
   const component = await readFile(new URL("../../../avela-airways/src/components/real-fares.tsx", import.meta.url), "utf8");
   const storage = await readFile(new URL("../../../avela-airways/src/lib/storage.ts", import.meta.url), "utf8");
   const booking = await readFile(new URL("../../../avela-airways/src/pages/booking.tsx", import.meta.url), "utf8");
+  const ticket = await readFile(new URL("../../../avela-airways/src/pages/ticket.tsx", import.meta.url), "utf8");
 
   assert.match(component, /href=\{o\.url\} target="_blank" rel="noopener noreferrer nofollow"/);
   assert.match(component, /Save as virtual reservation/);
@@ -304,4 +305,9 @@ test("connects real fare offers to browser-only virtual reservations", async () 
   assert.match(storage, /source: "real-fare"/);
   assert.match(booking, /Saving records this virtual reservation in this browser only/);
   assert.match(booking, /source: isVirtualFare \? "real-fare" : "demo"/);
+  assert.match(ticket, /Simulated test details/);
+  assert.match(ticket, /data-testid="text-virtual-seat"/);
+  assert.match(ticket, /data-testid="text-virtual-gate"/);
+  assert.match(ticket, /data-testid="text-virtual-boarding-time"/);
+  assert.match(ticket, /<Barcode value=\{barcodeValue\}/);
 });

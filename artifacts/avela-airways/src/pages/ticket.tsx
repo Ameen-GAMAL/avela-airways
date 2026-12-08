@@ -115,14 +115,26 @@ function VirtualFarePass({ b }: { b: Booking }) {
   const origin = airportBy(offer.origin)?.city ?? offer.origin;
   const destination = airportBy(offer.destination)?.city ?? offer.destination;
   const stops = offer.transfers === 0 ? "Nonstop" : `${offer.transfers} stop${offer.transfers === 1 ? "" : "s"}`;
+  const simulatedSeat = seatFor(b, 0, 0);
+  const gate = String(1 + seedInt(`${b.reference}:${offer.flightNumber}:gate`, 24)).padStart(2, "0");
+  const departure = new Date(offer.departureAt);
+  const boardingTime = Number.isNaN(departure.getTime())
+    ? "—"
+    : fmtTime((departure.getHours() * 60 + departure.getMinutes() - 40 + 1440) % 1440);
+  const barcodeValue = `${b.reference}${offer.origin}${offer.destination}${simulatedSeat}${gate}${boardingTime.replace(":", "")}`;
   const details: [string, string][] = [
     ["Passenger", passengerName],
     ["Provider", offer.airlineName],
     ["Flight", `${offer.airlineCode} ${offer.flightNumber}`],
+    ["Date", fmtDate(offer.departureAt.slice(0, 10), { day: "2-digit", month: "short", year: "numeric" })],
     ["Departs", fmtStamp(offer.departureAt)],
+    ["Boarding", boardingTime],
+    ["Seat", simulatedSeat],
+    ["Gate", gate],
     ...(offer.returnAt ? [["Returns", fmtStamp(offer.returnAt)] as [string, string]] : []),
     ["Stops", stops],
     ["Cabin", CABINS[b.cabin].label],
+    ["Indicative fare", fmtCurrency(offer.price, offer.currency)],
   ];
 
   return (
@@ -160,7 +172,7 @@ function VirtualFarePass({ b }: { b: Booking }) {
 
           <dl className="mt-7 grid grid-cols-2 gap-x-4 gap-y-5 text-sm sm:grid-cols-4 sm:gap-x-6">
             {details.map(([label, value]) => (
-              <div key={label} className={label === "Passenger" ? "col-span-2" : ""} data-testid={`detail-virtual-${label.toLowerCase()}`}>
+              <div key={label} className={label === "Passenger" ? "col-span-2" : ""} data-testid={`detail-virtual-${label.toLowerCase().replace(/\s+/g, "-")}`}>
                 <dt className="text-[0.65rem] uppercase tracking-[0.18em] text-muted-foreground">{label}</dt>
                 <dd className="mt-0.5 break-words font-medium">{value}</dd>
               </div>
@@ -172,16 +184,34 @@ function VirtualFarePass({ b }: { b: Booking }) {
           <div className="absolute -left-[9px] top-0 bottom-0 hidden w-[18px] perforation md:block" aria-hidden="true" />
           <div className="absolute -top-[9px] left-0 right-0 h-[18px] md:hidden" style={{ backgroundImage: "radial-gradient(circle, hsl(var(--background)) 6px, transparent 6.5px)", backgroundSize: "18px 100%" }} aria-hidden="true" />
           <div className="relative">
-            <p className="text-[0.65rem] uppercase tracking-[0.2em] text-apricot">Virtual reservation</p>
+            <p className="text-[0.65rem] uppercase tracking-[0.2em] text-apricot">Simulated test details</p>
             <h2 id="virtual-itinerary-title" className="mt-2 font-display text-3xl">{offer.origin} <span className="text-apricot">to</span> {offer.destination}</h2>
             <p className="mt-2 text-sm text-cream/75">{passengerName}</p>
-            <p className="mt-4 text-xs uppercase tracking-[0.18em] text-cream/60">{b.status === "cancelled" ? "Cancelled locally" : "Saved quote"}</p>
+            <div className="mt-4 flex flex-wrap gap-5">
+              <div>
+                <div className="text-[0.6rem] uppercase tracking-widest text-cream/60">Seat</div>
+                <div className="font-display text-2xl" data-testid="text-virtual-seat">{simulatedSeat}</div>
+              </div>
+              <div>
+                <div className="text-[0.6rem] uppercase tracking-widest text-cream/60">Gate</div>
+                <div className="font-display text-2xl" data-testid="text-virtual-gate">{gate}</div>
+              </div>
+              <div>
+                <div className="text-[0.6rem] uppercase tracking-widest text-cream/60">Board</div>
+                <div className="font-display text-2xl" data-testid="text-virtual-boarding-time">{boardingTime}</div>
+              </div>
+            </div>
+          </div>
+          <div className="relative rounded-xl bg-cream p-3">
+            <Barcode value={barcodeValue} />
+            <div className="mt-1 text-center font-mono text-[0.6rem] tracking-widest text-teal-ink" data-testid="text-virtual-barcode-value">{barcodeValue}</div>
           </div>
           <div className="relative border-t border-cream/20 pt-4">
             <p className="text-[0.65rem] uppercase tracking-[0.2em] text-cream/65">Indicative fare</p>
             <p className="mt-1 font-display text-3xl" data-testid="text-virtual-fare-amount">{fmtCurrency(offer.price, offer.currency)}</p>
             <p className="mt-4 text-[0.65rem] uppercase tracking-[0.18em] text-cream/60">Avela reference</p>
             <p className="mt-1 font-mono text-sm tracking-[0.16em]" data-testid="text-virtual-fare-reference">{b.reference}</p>
+            {b.status === "cancelled" && <p className="mt-3 text-xs uppercase tracking-[0.18em] text-cream/60">Cancelled locally</p>}
           </div>
         </aside>
       </div>
