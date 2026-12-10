@@ -249,13 +249,4 @@ export function validateSearch(p: SearchParams): SearchErrors {
   return e;
 }
 
-export type Destination = { code: string; img?: string; line: string; mood: string; season: string };
-export const DESTINATIONS: Destination[] = [
-  { code: "LIS", img: "lisbon.jpg", line: "Seven hills, one slow tram, and light that turns every street the colour of apricots.", mood: "Home port", season: "Best Apr to Oct" },
-  { code: "KIX", img: "kyoto.jpg", line: "Lantern-lit lanes, cedar baths and breakfasts that take an hour on purpose.", mood: "Quiet wonder", season: "Best Mar to May, Nov" },
-  { code: "KEF", img: "reykjavik.jpg", line: "Painted roofs under a sky that cannot decide between dawn and dusk.", mood: "Edge of the map", season: "Best Jun to Sep" },
-  { code: "RAK", img: "marrakech.jpg", line: "Tiled courtyards, orange trees and the hush behind a riad door.", mood: "Warm escape", season: "Best Oct to Apr" },
-  { code: "CPT", img: "capetown.jpg", line: "A mountain shaped like a table, two oceans and long golden evenings.", mood: "Big horizons", season: "Best Nov to Mar" },
-];
-
 export const img = (file: string) => `${import.meta.env.BASE_URL}img/${file}`;

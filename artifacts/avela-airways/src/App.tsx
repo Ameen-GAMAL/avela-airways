@@ -14,6 +14,8 @@ import Trips from '@/pages/trips';
 import TicketPage from '@/pages/ticket';
 import Destinations from '@/pages/destinations';
 import Help from '@/pages/help';
+import AuthPage from '@/pages/auth';
+import { AuthProvider } from '@/lib/auth-context';
 
 const queryClient = new QueryClient();
 
@@ -38,6 +40,7 @@ function Router() {
           <Route path="/ticket/:reference" component={TicketPage} />
           <Route path="/destinations" component={Destinations} />
           <Route path="/help" component={Help} />
+          <Route path="/auth" component={AuthPage} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
@@ -53,14 +56,16 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion="user">
-        <TooltipProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-            <Router />
-          </WouterRouter>
-          <Toaster />
-        </TooltipProvider>
-      </MotionConfig>
+      <AuthProvider>
+        <MotionConfig reducedMotion="user">
+          <TooltipProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+              <Router />
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </MotionConfig>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

@@ -7,6 +7,7 @@ import { useBookings, type Booking, type Passenger } from "@/lib/storage";
 import { CABINS, FARES, airportBy, fmtDate, fmtDuration, fmtMoney, fmtTime, seedInt, type Selection } from "@/lib/data";
 import { fmtCurrency, fmtStamp } from "@/lib/travel";
 import { useCancelFlow } from "./trips";
+import { useAuth } from "@/lib/auth-context";
 
 function Barcode({ value }: { value: string }) {
   const bars: { x: number; w: number }[] = [];
@@ -111,7 +112,7 @@ function VirtualFarePass({ b }: { b: Booking }) {
   const first = b.passengers[0];
   const passengerName = first
     ? `${first.title} ${first.first} ${first.last}`.trim()
-    : `${b.passengers.length} traveller${b.passengers.length === 1 ? "" : "s"}`;
+    : `${b.travellerCount ?? b.passengers.length} traveller${(b.travellerCount ?? b.passengers.length) === 1 ? "" : "s"}`;
   const origin = airportBy(offer.origin)?.city ?? offer.origin;
   const destination = airportBy(offer.destination)?.city ?? offer.destination;
   const stops = offer.transfers === 0 ? "Nonstop" : `${offer.transfers} stop${offer.transfers === 1 ? "" : "s"}`;
@@ -211,13 +212,13 @@ function VirtualFarePass({ b }: { b: Booking }) {
             <p className="mt-1 font-display text-3xl" data-testid="text-virtual-fare-amount">{fmtCurrency(offer.price, offer.currency)}</p>
             <p className="mt-4 text-[0.65rem] uppercase tracking-[0.18em] text-cream/60">Avela reference</p>
             <p className="mt-1 font-mono text-sm tracking-[0.16em]" data-testid="text-virtual-fare-reference">{b.reference}</p>
-            {b.status === "cancelled" && <p className="mt-3 text-xs uppercase tracking-[0.18em] text-cream/60">Cancelled locally</p>}
+              {b.status === "cancelled" && <p className="mt-3 text-xs uppercase tracking-[0.18em] text-cream/60">Cancelled</p>}
           </div>
         </aside>
       </div>
 
       <div className="border-t border-border p-5 sm:p-7">
-        <p className="rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" data-testid="notice-saved-virtual">Virtual reservation, saved in this browser only. This page is a saved quote summary—not a ticket or boarding pass. The airline has not been contacted, the fare is not held, and no payment was taken.</p>
+        <p className="rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" data-testid="notice-saved-virtual">{b.accountSynced ? "The trip summary is saved to your account. Passenger details remain in the browser where you booked. " : "Virtual reservation, saved in this browser only. "}This page is a saved quote summary—not a ticket or boarding pass. The airline has not been contacted, the fare is not held, and no payment was taken.</p>
         <a href={offer.url} target="_blank" rel="noopener noreferrer nofollow" className="no-print mt-4 inline-flex min-h-11 items-center text-sm text-teal-deep underline underline-offset-4" data-testid="link-current-provider-offer">Check the current offer with the provider</a>
       </div>
     </section>
@@ -228,7 +229,8 @@ export default function TicketPage() {
   const { reference = "" } = useParams<{ reference: string }>();
   const qs = useSearch();
   const isNew = new URLSearchParams(qs).get("new") === "1";
-  const { bookings } = useBookings();
+  const { bookings, cloudLoading } = useBookings();
+  const { user } = useAuth();
   const ref = reference.toUpperCase();
   const b = bookings.find((x) => x.reference === ref);
   const { ask, dialog } = useCancelFlow();
@@ -238,6 +240,10 @@ export default function TicketPage() {
     headRef.current?.focus();
   }, []);
 
+  if (!b && cloudLoading) {
+    return <div className="mx-auto max-w-xl px-4 py-24 text-center text-muted-foreground" role="status">Loading your saved trip…</div>;
+  }
+
   if (!b) {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
@@ -246,6 +252,7 @@ export default function TicketPage() {
         <p className="text-muted-foreground mt-3">Tickets live only in the browser where they were booked. It may have been removed, or booked on another device.</p>
         <div className="mt-7 flex justify-center gap-3 flex-wrap">
           <Link href="/trips" className="rounded-full bg-teal-deep text-cream px-6 py-3" data-testid="link-trips">Go to My trips</Link>
+          {!user && <Link href={`/auth?next=${encodeURIComponent(`/ticket/${ref}`)}`} className="rounded-full border border-teal-deep px-6 py-3" data-testid="link-ticket-sign-in">Sign in to check account trips</Link>}
           <Link href="/flights" className="rounded-full border border-teal-deep px-6 py-3" data-testid="link-search">Search flights</Link>
         </div>
       </div>
@@ -259,15 +266,20 @@ export default function TicketPage() {
       {isNew && b.status === "confirmed" && (
         <div role="status" className="no-print mt-5 rounded-2xl bg-teal-deep/10 border border-teal-deep/30 p-4 flex gap-3 rise">
           <CheckCircle2 className="h-5 w-5 text-teal-deep shrink-0 mt-0.5" />
-          <p className="text-sm"><strong>{b.source === "real-fare" ? "Your virtual reservation is saved on this device." : "Your booking is confirmed. Your tickets are ready."}</strong></p>
+          <p className="text-sm"><strong>{b.accountSynced ? "Your trip summary is synced to your account." : b.source === "real-fare" ? "Your virtual reservation is saved on this device." : "Your booking is confirmed. Your tickets are ready."}</strong></p>
         </div>
+      )}
+      {b.accountOnly && (
+        <p className="no-print mt-5 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" role="note" data-testid="notice-account-only-ticket">
+          This account copy contains a trip summary only. Passenger names, birth dates and contact details remain on the original booking device.
+        </p>
       )}
       <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-apricot">{b.source === "real-fare" ? "Virtual reservation reference" : "Booking reference"}</p>
           <h1 ref={headRef} tabIndex={-1} className="font-mono text-5xl md:text-6xl tracking-[0.12em] mt-1 outline-none" data-testid="text-reference">{b.reference}</h1>
           <p className="text-muted-foreground mt-2 text-sm" data-testid="text-ticket-summary">
-            {b.status === "cancelled" ? <span className="text-destructive font-medium">{b.source === "real-fare" ? "Cancelled locally." : "Cancelled. These passes are void."}</span> : b.source === "real-fare" ? "Saved locally · virtual reservation" : "Demo booking confirmed"} · {b.passengers.length} traveller{b.passengers.length > 1 ? "s" : ""} · {b.source === "real-fare" ? "1 provider quote" : `${b.segments.length} flight${b.segments.length > 1 ? "s" : ""}`} · {b.source === "real-fare" ? "indicative amount" : "total"} {b.currency ? fmtCurrency(b.total, b.currency) : fmtMoney(b.total)}
+            {b.status === "cancelled" ? <span className="text-destructive font-medium">{b.source === "real-fare" ? "Cancelled." : "Cancelled. These passes are void."}</span> : b.source === "real-fare" ? "Virtual reservation" : "Demo booking confirmed"} · {b.travellerCount ?? b.passengers.length} traveller{(b.travellerCount ?? b.passengers.length) === 1 ? "" : "s"} · {b.source === "real-fare" ? "1 provider quote" : `${b.segments.length} flight${b.segments.length === 1 ? "" : "s"}`} · {b.source === "real-fare" ? "indicative amount" : "total"} {b.currency ? fmtCurrency(b.total, b.currency) : fmtMoney(b.total)}
           </p>
         </div>
         <div className="no-print flex gap-3 flex-wrap">
@@ -295,6 +307,7 @@ export default function TicketPage() {
           </section>
         ))}
       </div>
+      {b.accountOnly && b.source !== "real-fare" && <p className="mt-8 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">Passenger details and boarding passes are available only on the browser where this demo trip was created.</p>}
       {b.source !== "real-fare" && <p className="mt-10 text-xs text-muted-foreground max-w-2xl">Times shown are local. Arrive at the airport two hours before departure, gates close 20 minutes before.</p>}
     </div>
   );

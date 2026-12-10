@@ -6,6 +6,7 @@ import { usePageMeta } from "@/lib/meta";
 import { clearDraft, loadDraft, newReference, useBookings, type Passenger } from "@/lib/storage";
 import { CABINS, FARES, TAX_PER_PAX_SEGMENT, airportBy, fmtDate, fmtMoney, parseYmd, selectionTotal } from "@/lib/data";
 import { fmtCurrency, fmtStamp } from "@/lib/travel";
+import { useToast } from "@/hooks/use-toast";
 
 const SAMPLE = [
   ["Ms", "Mara", "Okafor", "1988-04-17"],
@@ -30,6 +31,7 @@ export default function Booking() {
   const draft = useMemo(loadDraft, []);
   const [, setLocation] = useLocation();
   const { add } = useBookings();
+  const { toast } = useToast();
   const [step, setStep] = useState<"pax" | "review">("pax");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -119,11 +121,11 @@ export default function Booking() {
     setErrors({});
   };
 
-  const confirm = () => {
+  const confirm = async () => {
     setBusy(true);
     setSaveError(null);
     const reference = newReference();
-    const res = add({
+    const res = await add({
       reference,
       createdAt: new Date().toISOString(),
       status: "confirmed",
@@ -135,6 +137,7 @@ export default function Booking() {
       passengers: pax.map((p) => ({ ...p, first: p.first.trim(), last: p.last.trim() })),
       contact: { email: contact.email.trim(), phone: contact.phone.trim() },
       total: fareOffer ? grand : Math.round(grand * 100) / 100,
+      travellerCount: pax.length,
     });
     setBusy(false);
     if (!res.ok) {
@@ -142,6 +145,9 @@ export default function Booking() {
       return;
     }
     clearDraft();
+    if (res.warning) {
+      toast({ title: "Saved on this device only", description: res.warning, variant: "destructive" });
+    }
     setLocation(`/ticket/${reference}?new=1`);
   };
 
@@ -203,7 +209,7 @@ export default function Booking() {
             {isVirtualFare && (
               <div className="mt-4 rounded-2xl border border-apricot/50 bg-apricot/10 p-4 text-sm leading-relaxed" role="note" data-testid="notice-virtual-details">
                 <strong className="text-teal-ink">This is a local demo, not airline check-in.</strong>
-                <span className="text-muted-foreground"> These details are stored with your virtual reservation in this browser only. They are not sent to the provider. Saving does not hold this quote, issue a real ticket, or take payment.</span>
+                <span className="text-muted-foreground"> Passenger names, birth dates and booking contact details stay in this browser. If you’re signed in, only the trip summary syncs to your account. Nothing is sent to the provider; this does not hold the quote, issue a real ticket, or take payment.</span>
               </div>
             )}
             <div className="sr-only" aria-live="assertive">{Object.keys(errors).length ? `${Object.keys(errors).length} fields need attention.` : ""}</div>
@@ -296,7 +302,7 @@ export default function Booking() {
               </ul>
               <p className="text-sm text-muted-foreground mt-2">Contact: {contact.email} · {contact.phone}</p>
             </div>
-            {isVirtualFare && <p className="mt-5 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" role="note" data-testid="notice-virtual-confirm">Saving records this virtual reservation in this browser only. It does not contact the airline, hold the fare, issue a real ticket, or accept payment.</p>}
+            {isVirtualFare && <p className="mt-5 rounded-xl border border-apricot/40 bg-apricot/10 p-4 text-sm leading-relaxed" role="note" data-testid="notice-virtual-confirm">Passenger names, birth dates and booking contact details remain in this browser. Signed-in users also sync the route, fare and status summary to their account. This does not contact the airline, hold the fare, issue a real ticket, or accept payment.</p>}
             {!fareOffer && <div className="mt-6 rounded-[1.5rem] border border-border bg-card p-5 sm:p-6">
               <h2 className="font-display text-2xl">Price breakdown</h2>
               <table className="mt-3 w-full text-sm">

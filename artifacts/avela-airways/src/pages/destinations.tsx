@@ -1,15 +1,19 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { AIRPORTS, DESTINATIONS, addDays, defaultSearch, serializeSearch, todayYmd } from "@/lib/data";
+import { AIRPORTS, addDays, defaultSearch, serializeSearch, todayYmd } from "@/lib/data";
 import { usePageMeta } from "@/lib/meta";
 import { DestinationCard } from "./home";
 import { DestinationWeather } from "@/components/destination-weather";
+import { useDestinations } from "@/lib/supabase-data";
+import { supabaseConfigured } from "@/lib/supabase";
 
 export default function Destinations() {
   usePageMeta("Destinations", "Explore the fictional Avela Airways network: Lisbon, Kyoto, Reykjavik, Marrakech, Cape Town and more, with demo fares and real modelled weather.");
+  const { data: destinations = [], isPending: destinationsLoading, error: destinationsError } = useDestinations();
   const [wx, setWx] = useState("LIS");
   const [from, setFrom] = useState("LHR");
-  const others = AIRPORTS.filter((a) => !DESTINATIONS.some((d) => d.code === a.code));
+  const destinationCodes = useMemo(() => new Set(destinations.map((destination) => destination.code)), [destinations]);
+  const others = AIRPORTS.filter((a) => !destinationCodes.has(a.code));
   const depart = addDays(todayYmd(), 21);
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-14">
@@ -30,9 +34,12 @@ export default function Destinations() {
         </select>
         <DestinationWeather airport={wx} />
       </section>
+      {supabaseConfigured && destinationsLoading && <p className="mt-8 rounded-2xl border border-border bg-card p-5 text-muted-foreground" role="status">Loading destination notes…</p>}
+      {(!supabaseConfigured || destinationsError) && <p className="mt-8 rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-sm" role="alert" data-testid="status-destinations-error">{supabaseConfigured ? "Destination content could not be loaded from Supabase. Run the Avela setup script in Supabase SQL Editor and check the Data API settings." : "Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in Replit Configurations."}</p>}
+      {supabaseConfigured && !destinationsLoading && !destinationsError && destinations.length === 0 && <p className="mt-8 rounded-2xl border border-dashed border-input p-5 text-muted-foreground" role="status">No destination notes have been added yet.</p>}
       <div className="mt-10 grid gap-5 md:grid-cols-2">
-        {DESTINATIONS.map((d, i) => (
-          <DestinationCard key={d.code} code={d.code} from={from} idx={i} tall={i === 0} eager />
+        {supabaseConfigured && !destinationsLoading && !destinationsError && destinations.map((d, i) => (
+          <DestinationCard key={d.code} destination={d} from={from} idx={i} tall={i === 0} eager />
         ))}
         <div className="rounded-[1.75rem] border border-border bg-card p-7">
           <h2 className="font-display text-3xl">Also on the map</h2>

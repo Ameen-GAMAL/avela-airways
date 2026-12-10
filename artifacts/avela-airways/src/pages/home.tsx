@@ -2,28 +2,30 @@ import { Link } from "wouter";
 import { ArrowUpRight, ShieldCheck, Undo2, Receipt, Smartphone } from "lucide-react";
 import { SearchForm } from "@/components/search-form";
 import { usePageMeta } from "@/lib/meta";
-import { CABINS, DESTINATIONS, addDays, airportBy, defaultSearch, img, serializeSearch, todayYmd, type Cabin } from "@/lib/data";
+import { CABINS, addDays, airportBy, defaultSearch, img, serializeSearch, todayYmd, type Cabin } from "@/lib/data";
+import { useDestinations, type DestinationRecord } from "@/lib/supabase-data";
+import { supabaseConfigured } from "@/lib/supabase";
 
-export function DestinationCard({ code, from = "LHR", tall = false, idx = 0, eager = false }: { code: string; from?: string; tall?: boolean; idx?: number; eager?: boolean }) {
-  const d = DESTINATIONS.find((x) => x.code === code)!;
-  const a = airportBy(code)!;
-  const origin = from === code ? "LIS" === code ? "LHR" : "LIS" : from;
+export function DestinationCard({ destination, from = "LHR", tall = false, idx = 0, eager = false }: { destination: DestinationRecord; from?: string; tall?: boolean; idx?: number; eager?: boolean }) {
+  const d = destination;
+  const a = airportBy(d.code);
+  const origin = from === d.code ? d.code === "LIS" ? "LHR" : "LIS" : from;
   const depart = addDays(todayYmd(), 21);
-  const qs = serializeSearch({ ...defaultSearch(), from: origin, to: code, depart, ret: addDays(depart, 7) });
+  const qs = serializeSearch({ ...defaultSearch(), from: origin, to: d.code, depart, ret: addDays(depart, 7) });
   return (
     <Link
       href={`/flights?${qs}`}
       className={`group relative block overflow-hidden rounded-[1.75rem] bg-teal-deep ${tall ? "min-h-[460px] md:min-h-[560px]" : "min-h-[300px]"} rise`}
       style={{ animationDelay: `${idx * 80}ms` }}
-      data-testid={`card-destination-${code}`}
+      data-testid={`card-destination-${d.code}`}
     >
-      {d.img && <img src={img(d.img)} alt="" loading={eager ? "eager" : "lazy"} onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.06]" />}
+      {d.image && <img src={img(d.image)} alt="" loading={eager ? "eager" : "lazy"} onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.06]" />}
       <div className="absolute inset-0 bg-gradient-to-t from-teal-ink/90 via-teal-ink/25 to-transparent" />
       <div className="absolute top-4 left-4 rounded-full bg-cream/90 text-teal-ink text-xs px-3 py-1">{d.mood}</div>
       <div className="absolute inset-x-0 bottom-0 p-6 text-cream">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <div className="font-display text-4xl md:text-5xl leading-none">{a.city}</div>
+            <div className="font-display text-4xl md:text-5xl leading-none">{a?.city ?? d.code}</div>
             <p className="mt-3 max-w-md text-cream/80 text-[0.95rem] leading-snug">{d.line}</p>
           </div>
           <span className="shrink-0 h-11 w-11 rounded-full bg-apricot text-teal-ink grid place-items-center transition-transform group-hover:rotate-45" aria-hidden="true">
@@ -31,7 +33,7 @@ export function DestinationCard({ code, from = "LHR", tall = false, idx = 0, eag
           </span>
         </div>
         <div className="mt-4 flex gap-4 text-sm text-cream/70 border-t border-cream/15 pt-3">
-          <span>From {airportBy(origin)?.city}</span>
+          <span>From {airportBy(origin)?.city ?? origin}</span>
           <span className="text-cream underline underline-offset-4">Check real fares</span>
         </div>
       </div>
@@ -41,6 +43,7 @@ export function DestinationCard({ code, from = "LHR", tall = false, idx = 0, eag
 
 export default function Home() {
   usePageMeta("Calm flights for curious travellers", "Search Avela Airways flights, book in a few calm steps and keep your digital boarding passes on your device.");
+  const { data: destinations = [], isPending: destinationsLoading, error: destinationsError } = useDestinations();
   const steps = [
     { t: "Search with care", d: "Pick airports, dates and cabin. We'll stop you before a same-airport or past-date mistake." },
     { t: "Choose your fare", d: "Light, Classic or Flex, each with its baggage and change rules written plainly." },
@@ -78,7 +81,7 @@ export default function Home() {
         {[
           { i: Receipt, t: "The price you see", d: "Taxes included from the first screen. No surprises at the end." },
           { i: Undo2, t: "Change your mind", d: "Cancel from My trips, with a moment to undo if you slip." },
-          { i: ShieldCheck, t: "Your details stay home", d: "Bookings are kept in this browser only. Nothing is sent anywhere." },
+          { i: ShieldCheck, t: "Your details stay private", d: "Trip summaries can sync to your account; passenger and contact details stay in this browser." },
           { i: Smartphone, t: "Tickets that travel", d: "Boarding passes that open after a reload and print beautifully." },
         ].map(({ i: Icon, t, d }) => (
           <div key={t} className="flex gap-4">
@@ -99,15 +102,17 @@ export default function Home() {
           </div>
           <Link href="/destinations" className="rounded-full border border-teal-deep px-5 py-2.5 hover:bg-teal-deep hover:text-cream transition-colors" data-testid="link-all-destinations">All destinations</Link>
         </div>
-        <div className="grid gap-5 md:grid-cols-12">
-          <div className="md:col-span-7"><DestinationCard code="KIX" tall idx={0} /></div>
-          <div className="md:col-span-5 grid gap-5">
-            <DestinationCard code="KEF" idx={1} />
-            <DestinationCard code="RAK" idx={2} />
+        {supabaseConfigured && destinationsLoading && <p className="rounded-2xl border border-border bg-card p-5 text-muted-foreground" role="status">Loading destination notes…</p>}
+        {(!supabaseConfigured || destinationsError) && <p className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-sm" role="alert" data-testid="status-destinations-error">{supabaseConfigured ? "Destinations could not be loaded from Supabase. Run the Avela setup script in Supabase SQL Editor and check the Data API settings." : "Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in Replit Configurations."}</p>}
+        {supabaseConfigured && !destinationsLoading && !destinationsError && destinations.length === 0 && <p className="rounded-2xl border border-dashed border-input p-5 text-muted-foreground" role="status">No destination notes have been added yet.</p>}
+        {supabaseConfigured && !destinationsLoading && !destinationsError && destinations.length > 0 && (
+          <div className="grid gap-5 md:grid-cols-12">
+            {destinations.slice(0, 5).map((destination, idx) => {
+              const spanClass = idx === 0 ? "md:col-span-7 md:row-span-2" : idx === 1 || idx === 2 ? "md:col-span-5" : idx === 3 ? "md:col-span-5" : "md:col-span-7";
+              return <div key={destination.code} className={spanClass}><DestinationCard destination={destination} tall={idx === 0} idx={idx} /></div>;
+            })}
           </div>
-          <div className="md:col-span-5"><DestinationCard code="LIS" idx={3} /></div>
-          <div className="md:col-span-7"><DestinationCard code="CPT" idx={4} /></div>
-        </div>
+        )}
       </section>
 
       <section className="mt-28 bg-teal-deep text-cream" aria-labelledby="how-h">
@@ -163,7 +168,7 @@ export default function Home() {
         <div className="rounded-[2rem] bg-sand/70 border border-border p-8 md:p-12 grid md:grid-cols-[1.4fr_1fr] gap-8 items-center">
           <div>
             <h2 className="font-display text-3xl md:text-4xl">Already booked something?</h2>
-            <p className="mt-3 text-muted-foreground max-w-lg">Your trips and boarding passes are saved in this browser. Open them anytime, print them, or cancel if plans change.</p>
+            <p className="mt-3 text-muted-foreground max-w-lg">Sign in to keep trip summaries with your account. Passenger and contact details remain in the browser where you booked.</p>
           </div>
           <div className="flex flex-wrap gap-3 md:justify-end">
             <Link href="/trips" className="rounded-full bg-teal-deep text-cream px-6 py-3 font-medium hover:brightness-110" data-testid="link-cta-trips">Open My trips</Link>

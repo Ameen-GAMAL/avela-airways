@@ -3,6 +3,8 @@ import { Link, useLocation } from "wouter";
 import { Menu, X, Info, MessageCircle } from "lucide-react";
 import { useBookings } from "@/lib/storage";
 import { AskAvela } from "@/components/ask-avela";
+import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/hooks/use-toast";
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
@@ -40,9 +42,11 @@ export function DemoBanner() {
 }
 
 function Header() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const { bookings } = useBookings();
+  const { user, loading, signOut } = useAuth();
+  const { toast } = useToast();
   const active = bookings.filter((b) => b.status === "confirmed").length;
   const openAssistant = () => {
     setOpen(false);
@@ -55,6 +59,20 @@ function Header() {
     return () => window.removeEventListener("keydown", k);
   }, []);
   const isActive = (h: string) => location === h || (h !== "/" && location.startsWith(h));
+  const accountAction = async () => {
+    if (!user) {
+      setOpen(false);
+      setLocation("/auth");
+      return;
+    }
+    const result = await signOut();
+    if (result.ok) {
+      setOpen(false);
+      setLocation("/");
+    } else {
+      toast({ title: "Couldn't sign out", description: result.message, variant: "destructive" });
+    }
+  };
   return (
     <header className="no-print sticky top-0 z-40 bg-background/85 backdrop-blur-md border-b border-border/70">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between">
@@ -79,6 +97,15 @@ function Header() {
             </Link>
           ))}
         </nav>
+        <button
+          type="button"
+          onClick={accountAction}
+          disabled={loading}
+          className="hidden md:inline-flex min-h-11 max-w-40 items-center justify-center truncate rounded-full border border-teal-deep/20 px-4 py-2 text-sm text-teal-deep transition-colors hover:bg-secondary disabled:opacity-50"
+          data-testid={user ? "button-header-sign-out" : "button-header-sign-in"}
+        >
+          {loading ? "Account…" : user ? "Sign out" : "Sign in"}
+        </button>
         <button
           type="button"
           className="hidden md:inline-flex lg:hidden h-11 w-11 items-center justify-center gap-2 rounded-full border border-teal-deep/20 px-3 text-teal-deep transition-colors hover:bg-secondary"
@@ -130,6 +157,9 @@ function Header() {
               {n.href === "/trips" && active > 0 && <span className="text-sm font-sans text-muted-foreground">{active} active</span>}
             </Link>
           ))}
+          <button type="button" onClick={accountAction} disabled={loading} className="flex min-h-14 w-full items-center justify-between py-3.5 border-b border-border/60 font-display text-2xl text-left" data-testid={user ? "button-mobile-sign-out" : "button-mobile-sign-in"}>
+            {loading ? "Account…" : user ? "Sign out" : "Sign in"}
+          </button>
         </nav>
       )}
     </header>

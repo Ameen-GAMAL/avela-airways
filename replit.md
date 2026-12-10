@@ -1,6 +1,6 @@
-# [Project name]
+# Avela Airways
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A fictional airline website for comparing live fare offers, exploring destinations, and creating clearly labelled demo reservations.
 
 ## Run & Operate
 
@@ -9,7 +9,8 @@ _Replace the heading above with the project's name, and this line with one sente
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Database: `SUPABASE_DATABASE_URL` overrides Replit's managed `DATABASE_URL` for Drizzle; keep the URI server-side.
+- Avela web data: Supabase Data API and Auth use `VITE_SUPABASE_URL` plus `VITE_SUPABASE_PUBLISHABLE_KEY`; never put a Supabase secret/service-role key in browser code.
+- Drizzle connections, where used by server packages, prefer server-side `SUPABASE_DATABASE_URL` and otherwise use Replit's managed `DATABASE_URL`.
 
 ## Stack
 
@@ -22,15 +23,20 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/avela-airways` — Avela web app, pages, and Supabase client.
+- `artifacts/avela-airways/supabase/setup.sql` — destination seed, booking table, and RLS policies; run it manually in Supabase SQL Editor.
+- `artifacts/api-server` — API routes for fare search and assistant requests.
+- `lib/db` — shared Drizzle setup for server-side database use.
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Avela uses the Supabase Data API from the browser with a publishable key; bookings rely on RLS scoped to `auth.uid()`.
+- Passenger names, dates of birth, and contact details remain in browser storage; only a trip summary syncs to a signed-in account.
+- Live fares remain with Travelpayouts/Aviasales and weather remains with Open-Meteo.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Search live provider fares or explore fictional Avela demo flights, save virtual trips, and manage account-linked trip summaries.
 
 ## User preferences
 
@@ -43,3 +49,4 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See `artifacts/avela-airways/supabase/SETUP.md` for Supabase dashboard setup and auth redirect guidance.
