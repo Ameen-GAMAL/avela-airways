@@ -41,6 +41,7 @@ export type AccountBookingInput = {
 };
 
 export const accountBookingsKey = (userId: string) => ["account-bookings", userId] as const;
+export const accountDestinationFavoritesKey = (userId: string) => ["account-destination-favorites", userId] as const;
 
 export function useDestinations() {
   return useQuery({
@@ -59,6 +60,48 @@ export function useDestinations() {
       return (data ?? []) as DestinationRecord[];
     },
   });
+}
+
+export function useAccountDestinationFavorites(userId: string | null) {
+  return useQuery({
+    queryKey: userId ? accountDestinationFavoritesKey(userId) : ["account-destination-favorites", "signed-out"],
+    enabled: Boolean(userId && supabaseConfigured),
+    staleTime: 30_000,
+    retry: false,
+    refetchOnWindowFocus: true,
+    queryFn: () => {
+      if (!userId) throw new Error("Sign in to load saved destinations.");
+      return loadAccountDestinationFavorites(userId);
+    },
+  });
+}
+
+export async function loadAccountDestinationFavorites(userId: string): Promise<string[]> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await supabase
+    .from("destination_favorites")
+    .select("destination_code")
+    .eq("user_id", userId);
+  if (error) throw error;
+  return (data ?? []).map((row) => row.destination_code);
+}
+
+export async function saveAccountDestinationFavorite(userId: string, destinationCode: string) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase
+    .from("destination_favorites")
+    .upsert({ user_id: userId, destination_code: destinationCode }, { onConflict: "user_id,destination_code", ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export async function deleteAccountDestinationFavorite(userId: string, destinationCode: string) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase
+    .from("destination_favorites")
+    .delete()
+    .eq("user_id", userId)
+    .eq("destination_code", destinationCode);
+  if (error) throw error;
 }
 
 export async function loadAccountBookings(userId: string): Promise<AccountBookingRow[]> {

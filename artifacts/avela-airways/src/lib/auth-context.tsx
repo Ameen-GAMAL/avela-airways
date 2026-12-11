@@ -60,6 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (previousUserId.current && previousUserId.current !== userId) {
       void queryClient.cancelQueries({ queryKey: ["account-bookings"] });
       queryClient.removeQueries({ queryKey: ["account-bookings"] });
+      void queryClient.cancelQueries({ queryKey: ["account-destination-favorites"] });
+      queryClient.removeQueries({ queryKey: ["account-destination-favorites"] });
     }
     previousUserId.current = userId;
   }, [queryClient, session?.user.id]);

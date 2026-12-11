@@ -1,43 +1,57 @@
 import { Link } from "wouter";
-import { ArrowUpRight, ShieldCheck, Undo2, Receipt, Smartphone } from "lucide-react";
+import { ArrowUpRight, ShieldCheck, Undo2, Receipt, Smartphone, Heart } from "lucide-react";
 import { SearchForm } from "@/components/search-form";
 import { usePageMeta } from "@/lib/meta";
 import { CABINS, addDays, airportBy, defaultSearch, img, serializeSearch, todayYmd, type Cabin } from "@/lib/data";
 import { useDestinations, type DestinationRecord } from "@/lib/supabase-data";
 import { supabaseConfigured } from "@/lib/supabase";
 
-export function DestinationCard({ destination, from = "LHR", tall = false, idx = 0, eager = false }: { destination: DestinationRecord; from?: string; tall?: boolean; idx?: number; eager?: boolean }) {
+export function DestinationCard({ destination, from = "LHR", tall = false, idx = 0, eager = false, isFavorite = false, favoriteBusy = false, onFavorite }: { destination: DestinationRecord; from?: string; tall?: boolean; idx?: number; eager?: boolean; isFavorite?: boolean; favoriteBusy?: boolean; onFavorite?: () => void }) {
   const d = destination;
   const a = airportBy(d.code);
   const origin = from === d.code ? d.code === "LIS" ? "LHR" : "LIS" : from;
   const depart = addDays(todayYmd(), 21);
   const qs = serializeSearch({ ...defaultSearch(), from: origin, to: d.code, depart, ret: addDays(depart, 7) });
   return (
-    <Link
-      href={`/flights?${qs}`}
-      className={`group relative block overflow-hidden rounded-[1.75rem] bg-teal-deep ${tall ? "min-h-[460px] md:min-h-[560px]" : "min-h-[300px]"} rise`}
+    <div
+      className={`group relative overflow-hidden rounded-[1.75rem] bg-teal-deep ${tall ? "min-h-[460px] md:min-h-[560px]" : "min-h-[300px]"} rise`}
       style={{ animationDelay: `${idx * 80}ms` }}
       data-testid={`card-destination-${d.code}`}
     >
-      {d.image && <img src={img(d.image)} alt="" loading={eager ? "eager" : "lazy"} onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.06]" />}
-      <div className="absolute inset-0 bg-gradient-to-t from-teal-ink/90 via-teal-ink/25 to-transparent" />
-      <div className="absolute top-4 left-4 rounded-full bg-cream/90 text-teal-ink text-xs px-3 py-1">{d.mood}</div>
-      <div className="absolute inset-x-0 bottom-0 p-6 text-cream">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <div className="font-display text-4xl md:text-5xl leading-none">{a?.city ?? d.code}</div>
-            <p className="mt-3 max-w-md text-cream/80 text-[0.95rem] leading-snug">{d.line}</p>
+      <Link href={`/flights?${qs}`} className="absolute inset-0 block" aria-label={`Explore flights to ${a?.city ?? d.code}`}>
+        {d.image && <img src={img(d.image)} alt="" loading={eager ? "eager" : "lazy"} onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.06]" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-teal-ink/90 via-teal-ink/25 to-transparent" />
+        <div className="absolute top-4 left-4 rounded-full bg-cream/90 text-teal-ink text-xs px-3 py-1">{d.mood}</div>
+        <div className="absolute inset-x-0 bottom-0 p-6 text-cream">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <div className="font-display text-4xl md:text-5xl leading-none">{a?.city ?? d.code}</div>
+              <p className="mt-3 max-w-md text-cream/80 text-[0.95rem] leading-snug">{d.line}</p>
+            </div>
+            <span className="shrink-0 h-11 w-11 rounded-full bg-apricot text-teal-ink grid place-items-center transition-transform group-hover:rotate-45" aria-hidden="true">
+              <ArrowUpRight className="h-5 w-5" />
+            </span>
           </div>
-          <span className="shrink-0 h-11 w-11 rounded-full bg-apricot text-teal-ink grid place-items-center transition-transform group-hover:rotate-45" aria-hidden="true">
-            <ArrowUpRight className="h-5 w-5" />
-          </span>
+          <div className="mt-4 flex gap-4 text-sm text-cream/70 border-t border-cream/15 pt-3">
+            <span>From {airportBy(origin)?.city ?? origin}</span>
+            <span className="text-cream underline underline-offset-4">Check real fares</span>
+          </div>
         </div>
-        <div className="mt-4 flex gap-4 text-sm text-cream/70 border-t border-cream/15 pt-3">
-          <span>From {airportBy(origin)?.city ?? origin}</span>
-          <span className="text-cream underline underline-offset-4">Check real fares</span>
-        </div>
-      </div>
-    </Link>
+      </Link>
+      {onFavorite && (
+        <button
+          type="button"
+          onClick={onFavorite}
+          disabled={favoriteBusy}
+          aria-label={`${isFavorite ? "Remove" : "Save"} ${a?.city ?? d.code} ${isFavorite ? "from" : "to"} saved destinations`}
+          aria-pressed={isFavorite}
+          className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-cream text-teal-deep shadow-md transition-colors hover:bg-apricot disabled:cursor-wait disabled:opacity-60"
+          data-testid={`button-favorite-${d.code}`}
+        >
+          <Heart className={`h-5 w-5 ${isFavorite ? "fill-current" : ""}`} aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }
 

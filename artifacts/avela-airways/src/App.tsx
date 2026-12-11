@@ -39,6 +39,7 @@ function Router() {
           <Route path="/trips" component={Trips} />
           <Route path="/ticket/:reference" component={TicketPage} />
           <Route path="/destinations" component={Destinations} />
+          <Route path="/saved-destinations" component={Destinations} />
           <Route path="/help" component={Help} />
           <Route path="/auth" component={AuthPage} />
           <Route component={NotFound} />

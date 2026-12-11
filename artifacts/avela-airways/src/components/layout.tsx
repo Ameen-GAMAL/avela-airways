@@ -24,6 +24,7 @@ export function Logo({ light = false }: { light?: boolean }) {
 const NAV = [
   { href: "/flights", label: "Compare and demo" },
   { href: "/destinations", label: "Destinations" },
+  { href: "/saved-destinations", label: "Saved places" },
   { href: "/trips", label: "My trips" },
   { href: "/help", label: "Help" },
 ];

@@ -74,6 +74,34 @@ create policy "Users can delete their own bookings"
   to authenticated
   using (auth.uid() = user_id);
 
+create table if not exists public.destination_favorites (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  destination_code text not null references public.destinations(code) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, destination_code)
+);
+
+alter table public.destination_favorites enable row level security;
+grant select, insert, delete on public.destination_favorites to authenticated;
+
+drop policy if exists "Users can read their own destination favorites" on public.destination_favorites;
+create policy "Users can read their own destination favorites"
+  on public.destination_favorites for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can create their own destination favorites" on public.destination_favorites;
+create policy "Users can create their own destination favorites"
+  on public.destination_favorites for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete their own destination favorites" on public.destination_favorites;
+create policy "Users can delete their own destination favorites"
+  on public.destination_favorites for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
 -- Passenger names, birth dates, email addresses and phone numbers are deliberately
 -- excluded. They remain in the booking browser's local storage.
 -- Supabase Auth separately stores the account email required for sign-in.
