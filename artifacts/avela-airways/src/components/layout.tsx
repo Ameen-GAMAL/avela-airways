@@ -97,6 +97,16 @@ function Header() {
             </Link>
           ))}
         </nav>
+        {user?.email && (
+          <span
+            className="hidden max-w-[9rem] truncate text-xs text-muted-foreground md:inline"
+            title={user.email}
+            aria-label={`Signed in as ${user.email}`}
+            data-testid="text-header-user-email"
+          >
+            {user.email}
+          </span>
+        )}
         <button
           type="button"
           onClick={accountAction}
@@ -157,6 +167,11 @@ function Header() {
               {n.href === "/trips" && active > 0 && <span className="text-sm font-sans text-muted-foreground">{active} active</span>}
             </Link>
           ))}
+          {user?.email && (
+            <p className="min-h-12 border-b border-border/60 py-3 text-sm font-sans text-muted-foreground break-all" data-testid="text-mobile-user-email">
+              Signed in as {user.email}
+            </p>
+          )}
           <button type="button" onClick={accountAction} disabled={loading} className="flex min-h-14 w-full items-center justify-between py-3.5 border-b border-border/60 font-display text-2xl text-left" data-testid={user ? "button-mobile-sign-out" : "button-mobile-sign-in"}>
             {loading ? "Account…" : user ? "Sign out" : "Sign in"}
           </button>
