@@ -2,6 +2,8 @@
 
 Avela Airways is a fictional airline and travel-planning demo centered on **Ask Avela**, an AI travel assistant. Ask Avela can look up validated, indicative fare results, compare options by price and stops, check destination weather, and answer factual questions about the site.
 
+**Published website:** [Visit Avela Airways](https://design-principles-guide.replit.app)
+
 > **Demo only:** Avela does not sell tickets or make real airline reservations. Fare results are indicative and can change; verify offers with the provider. Virtual reservations do not contact an airline or issue a ticket.
 
 ## What you can do
